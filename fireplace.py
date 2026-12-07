@@ -1028,11 +1028,29 @@ class ReuseHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
 
+class DualStackHTTPServer(ReuseHTTPServer):
+    """Listen on both IPv6 and IPv4 (handles Tailscale IPv6 MagicDNS on iOS)."""
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+def make_httpd(bind, port):
+    if bind in ("0.0.0.0", "::", ""):
+        try:
+            return DualStackHTTPServer(("::", port), Handler)
+        except OSError as e:
+            log("dual-stack bind fallback to IPv4:", e)
+    return ReuseHTTPServer((bind, port), Handler)
+
+
 def serve():
     os.makedirs(VIDEOS, exist_ok=True)
     clear_fb_black()
 
-    httpd = ReuseHTTPServer((BIND, PORT), Handler)
+    httpd = make_httpd(BIND, PORT)
 
     def shutdown_handler(signum, _frame):
         log(f"received signal {signum}, shutting down cleanly...")
