@@ -138,21 +138,25 @@ def find_drm_output():
     return None, None, None
 
 
-def find_alsa_hdmi(conn_name=None):
-    """Return ALSA HDMI device string matching the connected HDMI port."""
+def find_audio_devices(conn_name=None):
+    """Return ALSA playback devices: active HDMI port plus the Pi 3.5mm headphone jack."""
     if os.environ.get("FIREPLACE_AUDIO_DEVICE"):
-        return os.environ["FIREPLACE_AUDIO_DEVICE"]
+        return [os.environ["FIREPLACE_AUDIO_DEVICE"]]
     try:
         out = subprocess.run(["aplay", "-L"], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.SubprocessError):
-        return None
+        return []
+    devices = []
     cards = ["vc4hdmi0", "vc4hdmi1", "vc4hdmi"]
     if conn_name and conn_name.endswith("-2"):
         cards = ["vc4hdmi1", "vc4hdmi0", "vc4hdmi"]
     for card in cards:
         if f"hdmi:CARD={card}" in out:
-            return f"hdmi:CARD={card},DEV=0"
-    return None
+            devices.append(f"hdmi:CARD={card},DEV=0")
+            break
+    if "CARD=Headphones" in out:
+        devices.append("plughw:CARD=Headphones,DEV=0")
+    return devices
 
 
 def read_pi_temp():
@@ -363,9 +367,9 @@ class GstPlayer:
         self._bus_thread = None
 
     def _volume_curve(self, pct):
-        """Perceptual volume curve so 35-55% feels cozy and 100% is full."""
+        """Perceptual volume curve with gentle gain lift for crackle track (-28 dB RMS)."""
         x = max(0.0, min(1.0, float(pct) / 100.0))
-        return round(x ** 1.8, 4)
+        return round(2.0 * (x ** 1.6), 4)
 
     def _stop_pipeline_locked(self):
         self._stop_evt.set()
@@ -400,8 +404,8 @@ class GstPlayer:
             log("No connected HDMI display found")
             return False
 
-        alsa_dev = find_alsa_hdmi(conn) if with_audio else None
-        use_audio = bool(with_audio and alsa_dev and media["a_pkts"] and media["a_caps"])
+        audio_devs = find_audio_devices(conn) if with_audio else []
+        use_audio = bool(with_audio and audio_devs and media["a_pkts"] and media["a_caps"])
 
         # Hardware zero-copy pipeline: V4L2 M2M (bcm2835-codec) -> DMA-BUF -> VC4 KMS plane
         pipe_str = (
@@ -416,11 +420,25 @@ class GstPlayer:
             pipe_str += (
                 " appsrc name=asrc format=time is-live=false max-bytes=524288 ! "
                 "aacparse ! faad ! audioconvert ! audioresample ! "
-                "volume name=vol ! "
-                f"alsasink name=asink device={alsa_dev} sync=true"
+                "volume name=vol ! tee name=atee"
             )
+            for idx_d, dev in enumerate(audio_devs):
+                if idx_d == 0:
+                    pipe_str += (
+                        f" atee. ! queue ! audioconvert ! audioresample ! "
+                        f"alsasink name=asink0 device={dev} sync=true"
+                    )
+                else:
+                    # Secondary output (e.g. 3.5mm jack alongside HDMI): non-clock-master
+                    # so dual crystal oscillators never cause clock drift or video drops.
+                    pipe_str += (
+                        f" atee. ! queue leaky=downstream max-size-buffers=12 ! "
+                        f"audioconvert ! audioresample ! "
+                        f"alsasink name=asink{idx_d} device={dev} sync=false async=false provide-clock=false"
+                    )
 
-        log(f"starting gst ({style}) on {card}/{conn} (cid={cid}) audio={alsa_dev if use_audio else 'none'}")
+        audio_desc = " + ".join(audio_devs) if use_audio else "none"
+        log(f"starting gst ({style}) on {card}/{conn} (cid={cid}) audio={audio_desc}")
         pipe = Gst.parse_launch(pipe_str)
         vsrc = pipe.get_by_name("vsrc")
         vsink = pipe.get_by_name("vsink")
@@ -539,7 +557,7 @@ class GstPlayer:
         self.current_path = media["path"]
         self.current_style = style
         self.connector_info = f"{conn} (id {cid})"
-        self.audio_dev = alsa_dev if use_audio else "none"
+        self.audio_dev = audio_desc
         self.width = media["width"]
         self.height = media["height"]
         self.started_at = time.monotonic()
