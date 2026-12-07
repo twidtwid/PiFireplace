@@ -257,6 +257,21 @@ def demux_mp4_to_ram(path):
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
 
+    # Built-in styles always prefer their companion <id>.m4a (or the shared crackle.m4a
+    # hearth bed) over any older audio track baked into the MP4 container.
+    # Custom user videos keep their own embedded audio when present.
+    stem = os.path.splitext(os.path.basename(path))[0]
+    style_audio = os.path.splitext(path)[0] + ".m4a"
+    ext_audio = None
+    if os.path.exists(style_audio):
+        ext_audio = style_audio
+    elif stem in BUILTIN_IDS and os.path.exists(CRACKLE):
+        ext_audio = CRACKLE
+    elif not has_audio and os.path.exists(CRACKLE):
+        ext_audio = CRACKLE
+
+    use_embedded_audio = bool(has_audio and ext_audio is None)
+
     v_pkts = []
     a_pkts = []
     a_caps = [None]
@@ -266,12 +281,12 @@ def demux_mp4_to_ram(path):
         'd.video_0 ! queue ! h264parse config-interval=-1 ! '
         'video/x-h264,stream-format=byte-stream,alignment=au ! appsink name=vs sync=false'
     )
-    if has_audio:
+    if use_embedded_audio:
         pipe_desc += ' d.audio_0 ! queue ! aacparse ! appsink name=as sync=false'
 
     p = Gst.parse_launch(pipe_desc)
     vs = p.get_by_name("vs")
-    as_ = p.get_by_name("as") if has_audio else None
+    as_ = p.get_by_name("as") if use_embedded_audio else None
     p.set_state(Gst.State.PLAYING)
 
     def pull_v():
@@ -314,9 +329,13 @@ def demux_mp4_to_ram(path):
     if not v_pkts:
         raise RuntimeError(f"No H.264 video packets decoded from {path}")
 
-    # Fall back to built-in crackle track if this video has no embedded audio
-    if not a_pkts and os.path.exists(CRACKLE):
+    a_source = "embedded" if a_pkts else "none"
+    if ext_audio is not None:
+        a_pkts, a_caps[0] = _demux_audio_file(ext_audio)
+        a_source = os.path.basename(ext_audio)
+    elif not a_pkts and os.path.exists(CRACKLE):
         a_pkts, a_caps[0] = _demux_audio_file(CRACKLE)
+        a_source = os.path.basename(CRACKLE)
 
     frame_dur = int(round(Gst.SECOND * fps_den / fps_num))
     v_loop_dur = frame_dur * len(v_pkts)
@@ -330,6 +349,7 @@ def demux_mp4_to_ram(path):
         "has_b_frames": has_b,
         "a_pkts": a_pkts,
         "a_caps": a_caps[0],
+        "a_source": a_source,
         "width": width,
         "height": height,
     }
@@ -367,9 +387,9 @@ class GstPlayer:
         self._bus_thread = None
 
     def _volume_curve(self, pct):
-        """Perceptual volume curve with gentle gain lift for crackle track (-28 dB RMS)."""
+        """Perceptual volume curve matched to -20 dB RMS mastered soundscapes (zero clipping)."""
         x = max(0.0, min(1.0, float(pct) / 100.0))
-        return round(2.0 * (x ** 1.6), 4)
+        return round(1.15 * (x ** 1.7), 4)
 
     def _stop_pipeline_locked(self):
         self._stop_evt.set()
@@ -437,7 +457,7 @@ class GstPlayer:
                         f"alsasink name=asink{idx_d} device={dev} sync=false async=false provide-clock=false"
                     )
 
-        audio_desc = " + ".join(audio_devs) if use_audio else "none"
+        audio_desc = f"{media.get('a_source', 'audio')} -> {' + '.join(audio_devs)}" if use_audio else "none"
         log(f"starting gst ({style}) on {card}/{conn} (cid={cid}) audio={audio_desc}")
         pipe = Gst.parse_launch(pipe_str)
         vsrc = pipe.get_by_name("vsrc")
