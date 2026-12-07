@@ -7,9 +7,10 @@ This repository powers a dedicated Raspberry Pi 4B full-screen 1080p fireplace p
 - **Playback engine (`fireplace.py`):** Uses GStreamer (`python3-gi`, `Gst 1.0`) to decode H.264 on the Pi 4B's hardware V4L2 M2M codec (`bcm2835-codec`, `v4l2h264dec capture-io-mode=4`) and scan out frames zero-copy over DMA-BUF directly to the VC4 KMS display plane (`kmssink driver-name=vc4 connector-id=<id> sync=true`).
   - **Do NOT switch back to `mpv`:** On Pi 4B (Debian Bookworm/Trixie), `mpv --vo=gpu` software decode burns ~85% CPU, and `mpv --hwdec=v4l2m2m` drops >50% of frames on H.264 streams with B-frames.
   - **True gapless looping:** `demux_mp4_to_ram()` pre-demuxes the active MP4 into RAM packet rings and feeds `appsrc` with continuously incrementing timestamps (`pts = dts = idx * frame_dur`). `v4l2h264dec` never sees an EOS or seek, eliminating loop-seam stutters and SD-card wear.
+  - **Audio routing & per-style soundscapes:** `find_audio_devices()` outputs simultaneously to the active HDMI port (`hdmi:CARD=vc4hdmi*,DEV=0`, clock master `sync=true`) and the Pi's 3.5mm jack (`plughw:CARD=Headphones,DEV=0`, non-clock-master `sync=false async=false provide-clock=false` behind a `queue leaky=downstream` so dual crystals never stall video). For built-in styles, `demux_mp4_to_ram()` prefers companion `videos/<id>.m4a` (falling back to `videos/crackle.m4a`) over any older embedded MP4 audio; all tracks are mastered to `-20 dB RMS` (`-4` to `-6 dBFS` peak, `44.1 kHz` stereo AAC, 60s seamless circular loop) to match `_volume_curve()` without clipping.
   - **Target QA bar on Pi 4B:** `1920x1080`, `30.0 fps`, `dropped == 0`, `hw_zero_copy == True` (`memory:DMABuf` / `DMA_DRM`), `p99_ms <= 36.0`, `cpu_pct <= 8.0%` total, clean `SIGTERM` shutdown without `SIGKILL`.
 - **Web server (`fireplace.py` + `index.html`):**
-  - Pure stdlib `ThreadingHTTPServer`, zero external CDN dependencies (must work offline on LAN or Tailscale).
+  - Pure stdlib `DualStackHTTPServer` (`AF_INET6` bound to `::` with `IPV6_V6ONLY=0` so both IPv4 and IPv6 LAN/Tailscale clients connect cleanly), zero external CDN dependencies (must work offline).
   - Always keep `do_HEAD` working alongside `do_GET` so link unfurlers (iMessage, Slack, Discord) can probe `/`, `/og-card.jpg`, and `/apple-touch-icon.png`.
   - Keep `index.html` auto-reloaded by mtime via `load_page()`.
 
@@ -21,7 +22,7 @@ Every video in `videos/<id>.mp4` MUST satisfy:
 - **Zero B-frames & 1s GOP:** `-bf 0 -g 30` (required for sub-millisecond jitter continuous-PTS looping on `v4l2h264dec`).
 - **Explicit BT.709 colorimetry:** `-color_primaries bt709 -color_trc bt709 -colorspace bt709` (unspecified colorimetry causes V4L2 caps negotiation failures).
 - **Seamless loop:** Frame `N-1` must flow seamlessly into frame `0` (either mathematically periodic in `tools/render_styles.py` or crossfaded).
-- **Companion files:** Every `videos/<id>.mp4` needs `videos/<id>.jpg` (480px wide JPEG thumbnail) and `videos/<id>.txt` (single-line display name).
+- **Companion files:** Every `videos/<id>.mp4` needs `videos/<id>.jpg` (480px wide JPEG thumbnail), `videos/<id>.txt` (single-line display name), and optionally `videos/<id>.m4a` (seamless 44.1 kHz stereo AAC soundscape mastered near `-20 dB RMS`; otherwise `videos/crackle.m4a` is used automatically).
 
 ## Adding a New Fireplace Style
 

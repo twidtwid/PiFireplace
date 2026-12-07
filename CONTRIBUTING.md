@@ -4,10 +4,11 @@ Contributions are very welcome — especially new fireplace styles! Whether you'
 
 ## Requirements for Any Contributed Fireplace
 
-Every fireplace style lives in `videos/` as three files:
+Every fireplace style lives in `videos/` as three required files (plus an optional custom soundscape):
 - `videos/<id>.mp4` — **1920×1080, 30 fps, seamless loop**
 - `videos/<id>.jpg` — **480px-wide JPEG thumbnail**
 - `videos/<id>.txt` — **Display name** (one line, e.g. `Cosmic Hearth`)
+- `videos/<id>.m4a` *(optional)* — **Custom seamless ambient audio loop** (`44.1 kHz` stereo AAC, ~`-20 dB RMS`, subtle enough to leave on for hours; if omitted, the shared `videos/crackle.m4a` warm hearth loop plays automatically)
 
 ### Strict Encoding Spec (Pi 4B Hardware Zero-Copy)
 

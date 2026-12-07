@@ -8,8 +8,9 @@ A turn-key Raspberry Pi 4B full-screen **1080p looping fireplace player** design
 
 - **Hardware Zero-Copy 1080p Playback:** Decodes H.264 on the Pi 4B's V4L2 hardware codec (`bcm2835-codec`) and scans out DMA-BUF frames straight to the VC4 KMS display plane via GStreamer (`v4l2h264dec` → `kmssink`) — no desktop environment, no X11/Wayland, no GPU shader upload overhead.
 - **Measured Pi 4B Performance:** **30.0 fps locked · 0 dropped frames · 33.6 ms p99 frame pacing · ~3.5% total CPU · ~53°C** (down from ~85% CPU with `mpv`).
-- **True Gapless Looping:** Pre-demuxes the active loop into RAM and streams continuous monotonically increasing timestamps — zero stutter at the loop seam, zero black flash, and zero SD-card wear during 24/7 operation.
-- **Friendly Zero-Dependency Web UI:** Switch fires with one tap, toggle power, adjust crackle sound/volume live without restarting video, set a daily on/off schedule, optionally wake/sleep your TV over HDMI-CEC, and monitor live Pi smoothness & temperature.
+- **True Gapless Looping:** Pre-demuxes the active video and audio tracks into RAM and streams continuous monotonically increasing timestamps — zero stutter at the loop seam, zero black flash, and zero SD-card wear during 24/7 operation.
+- **Warm Per-Style Soundscapes (HDMI + 3.5mm Simultaneous):** 60-second seamless hearth loops mastered for small TV/monitor speakers and headphones alike, with subtle style-matched Easter eggs (sleeping cat purrs on Miso & Salem, distant UFO bloops on Armageddon, chiptune crackle & bloops on 8-Bit Hearth, midnight window rain on Neon Rain, subtle warped-tape wobble on Fever Dream AI, and more) — streamed simultaneously to both the active HDMI port and the Pi's 3.5mm jack.
+- **Friendly Zero-Dependency Web UI:** Dual-stack IPv4/IPv6 server (works smoothly over LAN and Tailscale, including mobile `tailscale serve` HTTPS). Switch fires with one tap, toggle power, adjust sound/volume live without restarting video, set a daily on/off schedule, optionally wake/sleep your TV over HDMI-CEC, and monitor live Pi smoothness & temperature.
 
 ## The 13 Built-in Hearths
 
@@ -33,7 +34,7 @@ A turn-key Raspberry Pi 4B full-screen **1080p looping fireplace player** design
 
 ### Hardware
 - **Raspberry Pi 4B** (2 GB / 4 GB / 8 GB) running **Raspberry Pi OS Lite (64-bit, Bookworm or Trixie)**
-- TV connected via micro-HDMI (either HDMI port is auto-detected along with its matching ALSA audio output)
+- TV or display connected via micro-HDMI (either HDMI port is auto-detected; audio streams simultaneously over the active HDMI port and the Pi's 3.5mm headphone jack)
 
 ### Option A: Install on a Running Pi
 
@@ -54,7 +55,7 @@ Re-running `sudo ./install.sh` updates the code and built-in hearths while prese
    ```
 3. Boot the Pi connected to your TV — first boot installs packages, enables quiet boot (no login prompt or cursor), starts the player, and optionally connects to Tailscale.
 
-Once running, open **`http://fireplace/`** (on Tailscale) or **`http://fireplace.local/`** (on home Wi-Fi).
+Once running, open **`http://fireplace/`** (on Tailscale) or **`http://fireplace.local/`** (on home Wi-Fi). For automatic HTTPS on iOS/mobile Tailscale clients, run `sudo tailscale serve --bg http://127.0.0.1:80` on the Pi.
 
 ## Rendering & Customizing Styles
 
@@ -80,7 +81,7 @@ Want to contribute your own fireplace style? Check out **[CONTRIBUTING.md](CONTR
 | `firstboot.sh`, `prepare_card.py` | Optional headless first-boot SD card provisioning |
 | `tools/render_styles.py` | Reproducible 1080p30 seamless-loop renderers for all 13 built-in styles |
 | `tools/assets/` | Source artwork for the painted/hybrid hearths |
-| `videos/` | Pre-rendered 1080p30 H.264 (`bf=0`, `bt709`) loops, thumbnails, and seamless crackle track |
+| `videos/` | Pre-rendered 1080p30 H.264 (`bf=0`, `bt709`) loops, thumbnails, shared `crackle.m4a`, and per-style `.m4a` soundscapes |
 | `og-card.jpg`, `github-card.png` | Open Graph (`1200×630`) and GitHub Social Preview (`1280×640`) cards |
 | `AGENTS.md`, `CONTRIBUTING.md` | Agent instructions and contributor guide for adding new fireplaces |
 
