@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120b07">
+<title>Fireplace — Cozy, Cosmic &amp; Unhinged Hearths</title>
+<meta name="description" content="13 cozy, cosmic &amp; slightly unhinged 1080p fires for the living room TV — Miso &amp; Salem, Armageddon, Hearth Sprite, Vaporwave, 8-Bit Hearth, 16-Bit Tavern, Neon Rain, Fever Dream AI &amp; more.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fireplace">
+<meta property="og:title" content="Fireplace — 13 Cozy, Cosmic &amp; Unhinged Hearths">
+<meta property="og:description" content="Switch between Miso &amp; Salem, Armageddon, Hearth Sprite, Vaporwave, 8-Bit Hearth, 16-Bit Tavern, Neon Rain, Fever Dream AI, and more in smooth 1080p.">
+<meta property="og:url" content="{{ORIGIN}}/">
+<meta property="og:image" content="{{ORIGIN}}/og-card.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Fireplace TV control page preview featuring Armageddon, Miso &amp; Salem, Hearth Sprite, Vaporwave, 8-Bit Hearth, and Fever Dream AI">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fireplace — 13 Cozy, Cosmic &amp; Unhinged Hearths">
+<meta name="twitter:description" content="Miso &amp; Salem, Armageddon, Hearth Sprite, Vaporwave, 8-Bit Hearth, 16-Bit Tavern, Neon Rain, Fever Dream AI &amp; more at 1080p.">
+<meta name="twitter:image" content="{{ORIGIN}}/og-card.jpg">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="180x180" href="/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #120b07;
+    --bg-elev: #1c120c;
+    --bg-card: #22160f;
+    --bg-card-hover: #2a1b12;
+    --fg: #f7ece0;
+    --dim: #a89587;
+    --line: rgba(255, 195, 145, 0.12);
+    --line-strong: rgba(255, 165, 95, 0.28);
+    --warm: #ff8534;
+    --warm-hi: #ffad5c;
+    --warm-glow: rgba(255, 133, 52, 0.28);
+    --ok: #5be09b;
+    --err: #ff7b6b;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    min-height: 100dvh;
+    background:
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 118, 38, 0.16), transparent 65%),
+      radial-gradient(ellipse 60% 35% at 85% 10%, rgba(190, 55, 120, 0.08), transparent 60%),
+      var(--bg);
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 20px 16px 64px; }
+
+  /* Header / Now Playing Hero */
+  .hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    background: linear-gradient(145deg, rgba(42, 26, 17, 0.92), rgba(24, 15, 10, 0.96));
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 16px 18px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .hero-left { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+  .hero-thumb {
+    width: 76px; height: 44px; border-radius: 10px; object-fit: cover;
+    background: #0d0805; border: 1px solid var(--line); flex-shrink: 0;
+  }
+  .hero-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .brand { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+  .status-line {
+    font-size: 13px; color: var(--dim); display: flex; align-items: center; gap: 7px;
+    min-width: 0; margin-top: 2px;
+  }
+  #statusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 999px; background: #5a4b41; flex-shrink: 0; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(91, 224, 155, 0.7); }
+  .dot.err { background: var(--err); box-shadow: 0 0 8px rgba(255, 123, 107, 0.7); }
+
+  .power-btn {
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg);
+    border-radius: 999px;
+    padding: 11px 22px;
+    font: inherit; font-weight: 600; font-size: 15px;
+    cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: transform .12s ease, background .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  .power-btn:active { transform: scale(0.96); }
+  .power-btn.on {
+    background: linear-gradient(135deg, var(--warm), #ff6424);
+    color: #1a0a03; border-color: transparent;
+    box-shadow: 0 4px 20px var(--warm-glow);
+  }
+  .power-btn svg { width: 17px; height: 17px; }
+
+  /* Quick Audio Bar */
+  .audio-bar {
+    margin-top: 12px;
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 16px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .mute-btn {
+    border: 1px solid var(--line);
+    background: var(--bg-card);
+    color: var(--fg);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font: inherit; font-size: 14px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+    transition: background .15s, border-color .15s;
+    flex-shrink: 0;
+  }
+  .mute-btn.on { border-color: var(--line-strong); background: rgba(255, 133, 52, 0.14); color: var(--warm-hi); }
+  .mute-btn svg { width: 16px; height: 16px; }
+  .vol-wrap { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 120px; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; flex: 1; height: 6px; border-radius: 999px;
+    background: #332319; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--warm-hi); border: 2px solid #1a0c05;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--warm-hi); border: 2px solid #1a0c05; cursor: pointer;
+  }
+  .vol-num { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--dim); min-width: 34px; text-align: right; }
+
+  /* Section Headers */
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 26px 2px 12px;
+  }
+  .sec-head h2 {
+    margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--dim); font-weight: 600;
+  }
+  .link-btn {
+    background: none; border: 0; color: var(--dim); font: inherit; font-size: 13px;
+    cursor: pointer; padding: 4px 8px; border-radius: 6px;
+  }
+  .link-btn:hover { color: var(--fg); background: rgba(255,255,255,0.06); }
+
+  /* Style Cards Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 480px) {
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .hero { padding: 14px; }
+    .hero-thumb { width: 60px; height: 36px; }
+  }
+  .card {
+    position: relative;
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--bg-card);
+    cursor: pointer;
+    transition: transform .14s ease, border-color .2s ease, box-shadow .2s ease;
+    user-select: none;
+  }
+  .card:hover { transform: translateY(-2px); border-color: var(--line-strong); background: var(--bg-card-hover); }
+  .card:active { transform: scale(0.98); }
+  .card.sel {
+    border-color: var(--warm);
+    box-shadow: 0 0 0 1px var(--warm), 0 8px 26px var(--warm-glow);
+  }
+  .card-media { position: relative; aspect-ratio: 16 / 9; background: #0d0805; overflow: hidden; }
+  .card-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+  .card:hover .card-media img { transform: scale(1.03); }
+  .card-badge {
+    position: absolute; left: 8px; top: 8px;
+    background: rgba(18, 11, 7, 0.82); backdrop-filter: blur(6px);
+    color: var(--warm-hi); font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+    padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255, 133, 52, 0.45);
+    display: none;
+  }
+  .card.sel .card-badge { display: inline-flex; align-items: center; gap: 5px; }
+  .card-foot {
+    padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Panels */
+  .panel {
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .row + .row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .row-left { display: flex; flex-direction: column; gap: 2px; }
+  .row-title { font-weight: 500; font-size: 15px; }
+  .row-sub { font-size: 13px; color: var(--dim); }
+
+  /* iOS-style toggle switch */
+  .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #36251b; border-radius: 999px;
+    transition: .2s; cursor: pointer; border: 1px solid var(--line);
+  }
+  .slider:before {
+    content: ""; position: absolute; height: 20px; width: 20px; left: 2px; top: 2px;
+    background: #d8c7ba; border-radius: 50%; transition: .2s;
+  }
+  .switch input:checked + .slider { background: var(--warm); border-color: var(--warm); }
+  .switch input:checked + .slider:before { transform: translateX(20px); background: #1a0a03; }
+
+  .time-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  input[type=time] {
+    background: var(--bg-card); color: var(--fg); border: 1px solid var(--line);
+    border-radius: var(--radius-sm); padding: 9px 12px; font: inherit; font-size: 14px;
+    outline: none; transition: border-color .15s;
+  }
+  input:focus { border-color: var(--warm); }
+
+  /* Footer system stats */
+  .sys-foot {
+    margin-top: 26px; padding: 12px 4px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    font-size: 12.5px; color: var(--dim); border-top: 1px solid var(--line);
+  }
+  .sys-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill {
+    background: rgba(255,255,255,0.04); border: 1px solid var(--line);
+    border-radius: 999px; padding: 4px 10px;
+  }
+  .pill a { color: var(--warm-hi); text-decoration: none; }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #2b1a10; color: var(--fg); border: 1px solid var(--line-strong);
+    padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 500;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.6);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { border-color: var(--err); color: #ffd4ce; }
+</style>
+</head>
+<body>
+<main>
+  <!-- Hero / Now Playing -->
+  <section class="hero">
+    <div class="hero-left">
+      <img id="heroThumb" class="hero-thumb" alt="">
+      <div class="hero-title">
+        <div class="brand">Fireplace</div>
+        <div class="status-line">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Connecting…</span>
+        </div>
+      </div>
+    </div>
+    <button id="powerBtn" class="power-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 3v9"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>
+      </svg>
+      <span id="powerLabel">Off</span>
+    </button>
+  </section>
+
+  <!-- Quick Audio Controls -->
+  <section class="audio-bar">
+    <button id="muteBtn" class="mute-btn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+      </svg>
+      <span id="muteLabel">Crackle</span>
+    </button>
+    <div class="vol-wrap">
+      <input type="range" id="volume" min="0" max="100" aria-label="Volume">
+      <span id="volVal" class="vol-num">45%</span>
+    </div>
+  </section>
+
+  <!-- Style Picker -->
+  <div class="sec-head">
+    <h2>Choose a Fire</h2>
+  </div>
+  <div id="styles" class="grid"></div>
+
+  <!-- Schedule & TV -->
+  <div class="sec-head">
+    <h2>Schedule &amp; TV</h2>
+    <span id="clock" class="row-sub"></span>
+  </div>
+  <section class="panel">
+    <div class="row">
+      <div class="row-left">
+        <div class="row-title">Daily schedule</div>
+        <div class="row-sub">Automatically light up and turn off each day</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="schEnabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="row" id="schTimesRow">
+      <div class="row-sub">Active hours</div>
+      <div class="time-group">
+        <input type="time" id="schOn" aria-label="Turn on time">
+        <span class="row-sub">to</span>
+        <input type="time" id="schOff" aria-label="Turn off time">
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-left">
+        <div class="row-title">Control TV power (HDMI-CEC)</div>
+        <div class="row-sub">Wake and sleep the TV when the fireplace turns on or off</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="cecEnabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </section>
+
+  <!-- System Health Footer -->
+  <footer class="sys-foot">
+    <div class="sys-pills">
+      <span class="pill" id="healthPill">Checking Pi…</span>
+      <span class="pill" id="tsPill" style="display:none"></span>
+    </div>
+    <button id="restartBtn" class="link-btn" type="button">Restart video</button>
+  </footer>
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let S = null;
+let draggingVol = false;
+let toastTimer = null;
+
+function toast(msg, isErr = false) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+}
+
+async function api(method, path, body) {
+  const opt = { method };
+  if (body !== undefined) {
+    opt.body = JSON.stringify(body);
+    opt.headers = { "Content-Type": "application/json" };
+  }
+  try {
+    const r = await fetch(path, opt);
+    const j = await r.json();
+    if (!r.ok) { toast(j.error || "Something went wrong", true); return null; }
+    render(j);
+    return j;
+  } catch (e) {
+    toast("Couldn't reach Fireplace Pi", true);
+    return null;
+  }
+}
+
+const setState = patch => api("POST", "/api/state", patch);
+
+function render(d) {
+  S = d;
+  const st = d.state;
+  const h = d.health || {};
+  const activeVid = (d.videos || []).find(v => v.id === st.style) || (d.videos || [])[0];
+
+  if (activeVid && activeVid.thumb) {
+    const src = `/thumb/${activeVid.id}.jpg?v=${activeVid.thumb_v || 0}`;
+    if ($("heroThumb").dataset.src !== src) {
+      $("heroThumb").src = src;
+      $("heroThumb").dataset.src = src;
+    }
+    $("heroThumb").style.opacity = st.power ? "1" : "0.35";
+  }
+
+  $("powerBtn").classList.toggle("on", st.power);
+  $("powerLabel").textContent = st.power ? "On" : "Off";
+
+  const dot = $("statusDot");
+  dot.className = "dot" + (st.power && h.status === "playing" ? " on" : h.status === "error" ? " err" : "");
+  if (!st.power) {
+    $("statusText").textContent = "Fireplace is off";
+  } else if (h.status === "playing") {
+    const name = activeVid ? activeVid.name : st.style;
+    const resShort = h.resolution === "1920x1080" ? "1080p" : (h.resolution || "1080p");
+    const fpsStr = h.fps ? `${Math.round(h.fps)} fps` : "";
+    $("statusText").textContent = `${name} · ${resShort}${fpsStr ? " " + fpsStr : ""}`;
+  } else if (h.status === "no_display") {
+    $("statusText").textContent = "Waiting for TV (HDMI disconnected)";
+  } else if (h.error) {
+    $("statusText").textContent = `Error: ${h.error}`;
+  } else {
+    $("statusText").textContent = "Starting fireplace…";
+  }
+
+  $("muteBtn").classList.toggle("on", st.sound);
+  $("muteLabel").textContent = st.sound ? "Crackle On" : "Muted";
+  if (!draggingVol) {
+    $("volume").value = st.volume;
+    $("volVal").textContent = `${st.volume}%`;
+  }
+
+  const grid = $("styles");
+  const sig = d.videos.map(v => `${v.id}:${v.thumb_v}:${v.name}`).join("|");
+  if (grid.dataset.sig !== sig) {
+    grid.dataset.sig = sig;
+    grid.innerHTML = "";
+    for (const v of d.videos) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.dataset.id = v.id;
+      card.innerHTML = `
+        <div class="card-media">
+          ${v.thumb ? `<img src="/thumb/${v.id}.jpg?v=${v.thumb_v || 0}" alt="${v.name}" loading="lazy">` : ""}
+          <span class="card-badge">● Playing</span>
+        </div>
+        <div class="card-foot">
+          <span class="card-name"></span>
+        </div>
+      `;
+      card.querySelector(".card-name").textContent = v.name;
+      card.onclick = async () => {
+        toast(`Lighting ${v.name}…`);
+        await setState({ style: v.id, power: true });
+      };
+      grid.appendChild(card);
+    }
+  }
+  for (const el of grid.children) {
+    el.classList.toggle("sel", st.power && el.dataset.id === st.style);
+  }
+
+  $("schEnabled").checked = !!st.schedule.enabled;
+  if (document.activeElement !== $("schOn")) $("schOn").value = st.schedule.on;
+  if (document.activeElement !== $("schOff")) $("schOff").value = st.schedule.off;
+  $("schTimesRow").style.opacity = st.schedule.enabled ? "1" : "0.45";
+  $("cecEnabled").checked = !!st.cec;
+  $("clock").textContent = `Pi time: ${d.time}`;
+
+  const parts = [];
+  if (h.status === "playing") {
+    parts.push(h.hw_zero_copy ? "HW Zero-Copy" : "Playing");
+    if (h.dropped === 0) parts.push("0 drops");
+    else if (h.dropped > 0) parts.push(`${h.dropped} drops`);
+    if (typeof h.cpu_pct === "number") parts.push(`${h.cpu_pct}% CPU`);
+  } else {
+    parts.push(h.status || "Idle");
+  }
+  if (h.temp_c != null) parts.push(`${h.temp_c}°C`);
+  $("healthPill").textContent = parts.join(" · ");
+
+  const ts = d.tailscale || {};
+  const tsPill = $("tsPill");
+  if (ts.state === "Running" && ts.name) {
+    tsPill.style.display = "inline-block";
+    tsPill.textContent = ts.name;
+  } else if (ts.login) {
+    tsPill.style.display = "inline-block";
+    tsPill.innerHTML = `<a href="${ts.login}" target="_blank" rel="noopener">Connect Tailscale</a>`;
+  } else {
+    tsPill.style.display = "none";
+  }
+}
+
+$("powerBtn").onclick = () => {
+  if (!S) return;
+  const next = !S.state.power;
+  toast(next ? "Lighting fireplace…" : "Turning off…");
+  setState({ power: next });
+};
+
+$("muteBtn").onclick = () => {
+  if (!S) return;
+  setState({ sound: !S.state.sound });
+};
+
+let volDebounce = null;
+$("volume").oninput = e => {
+  draggingVol = true;
+  const v = +e.target.value;
+  $("volVal").textContent = `${v}%`;
+  clearTimeout(volDebounce);
+  volDebounce = setTimeout(() => setState({ volume: v, sound: v > 0 }), 90);
+};
+$("volume").onchange = e => {
+  draggingVol = false;
+  clearTimeout(volDebounce);
+  const v = +e.target.value;
+  setState({ volume: v, sound: v > 0 });
+};
+
+const saveSchedule = () => setState({
+  schedule: { enabled: $("schEnabled").checked, on: $("schOn").value, off: $("schOff").value }
+});
+$("schEnabled").onchange = saveSchedule;
+$("schOn").onchange = saveSchedule;
+$("schOff").onchange = saveSchedule;
+$("cecEnabled").onchange = e => setState({ cec: e.target.checked });
+
+$("restartBtn").onclick = async () => {
+  toast("Restarting video player…");
+  await api("POST", "/api/restart-player");
+};
+
+const poll = () => fetch("/api/state").then(r => r.json()).then(render).catch(() => {});
+poll();
+setInterval(poll, 3500);
+</script>
+</body>
+</html>
