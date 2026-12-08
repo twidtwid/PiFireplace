@@ -49,13 +49,22 @@ CRACKLE = os.path.join(VIDEOS, "crackle.m4a")
 MAX_SOURCE_S = 120
 
 BUILTIN_IDS = {
-    "armageddon", "miso-salem", "realistic", "hearth-sprite", "vaporwave",
-    "arcade", "rpg", "cyberpunk", "bad-ai", "classic", "embers", "cartoon", "pixel",
+    "realistic", "miso-salem", "armageddon-cavern", "armageddon",
+    "hearth-sprite", "arcade", "rpg",
+    "vaporwave-hearth", "vaporwave", "cyberpunk-hearth", "cyberpunk",
+    "bad-ai", "classic", "embers", "cartoon", "pixel",
 }
 STYLE_ORDER = [
-    "armageddon", "miso-salem", "realistic", "hearth-sprite", "vaporwave",
-    "arcade", "rpg", "cyberpunk", "bad-ai", "classic", "embers", "cartoon", "pixel",
+    "realistic", "miso-salem", "armageddon-cavern", "armageddon",
+    "hearth-sprite", "arcade", "rpg",
+    "vaporwave-hearth", "vaporwave", "cyberpunk-hearth", "cyberpunk",
+    "bad-ai", "classic", "embers", "cartoon", "pixel",
 ]
+AUDIO_ALIASES = {
+    "armageddon-cavern": "armageddon.m4a",
+    "vaporwave-hearth": "vaporwave.m4a",
+    "cyberpunk-hearth": "cyberpunk.m4a",
+}
 
 DEFAULT_STATE = {
     "style": "armageddon",
@@ -262,9 +271,12 @@ def demux_mp4_to_ram(path):
     # Custom user videos keep their own embedded audio when present.
     stem = os.path.splitext(os.path.basename(path))[0]
     style_audio = os.path.splitext(path)[0] + ".m4a"
+    alias_audio = os.path.join(os.path.dirname(path), AUDIO_ALIASES[stem]) if stem in AUDIO_ALIASES else ""
     ext_audio = None
     if os.path.exists(style_audio):
         ext_audio = style_audio
+    elif alias_audio and os.path.exists(alias_audio):
+        ext_audio = alias_audio
     elif stem in BUILTIN_IDS and os.path.exists(CRACKLE):
         ext_audio = CRACKLE
     elif not has_audio and os.path.exists(CRACKLE):

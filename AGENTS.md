@@ -1,6 +1,6 @@
-# AGENTS.md — Instructions for LLMs & Coding Agents
+# AGENTS.md — Instructions for LLMs & Coding Agents (PiFireplace)
 
-This repository powers a dedicated Raspberry Pi 4B full-screen 1080p fireplace player with a zero-dependency web control UI. Follow these guidelines when modifying the player, UI, or rendering new fireplace styles.
+This repository (**PiFireplace**) powers a dedicated Raspberry Pi 4B full-screen 1080p TV-in-the-fireplace player with a zero-dependency web control UI. Follow these guidelines when modifying the player, UI, or rendering new fireplace styles.
 
 ## Architecture & Performance Contract
 
@@ -26,7 +26,7 @@ Every video in `videos/<id>.mp4` MUST satisfy:
 
 ## Adding a New Fireplace Style
 
-1. **Artwork (if painted/hybrid):** Place 16:9 source art in `tools/assets/<id>_bg.jpg` (EXIF-stripped, no watermarks/text, leave the firebox cavity directly above the logs dark/unobstructed for animated flames).
+1. **Artwork (if painted/hybrid):** Place 16:9 source art in `tools/assets/<id>_bg.jpg` (EXIF-stripped, no watermarks/text). **Frame straight-on INSIDE the firebox** (no room, no mantel, no "fireplace inside a fireplace") with dark soot-charcoal edges that melt into a real fireplace opening, and leave the firebox cavity directly above the logs dark/unobstructed for animated flames.
 2. **Coordinate mapping:** Always render a gridded coordinate overlay first so flame roots, firebox arches, and animated elements align pixel-accurately.
 3. **Renderer:** Add `style_<id>()` in `tools/render_styles.py` using `_make_flame_engine(...)` (all frequencies must be integer cycles per `LOOP_S = 20` seconds so the loop is 100% periodic) and register it in `STYLES`.
    - For pixel art styles, render at an integer divisor of `1920x1080` (e.g., `96x54` = exact `20x` scale, `192x108` = `10x`, `320x180` = `6x`) and set `frame.scale = "neighbor"`.

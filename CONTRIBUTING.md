@@ -1,6 +1,6 @@
-# Contributing a Fireplace
+# Contributing a Fireplace to PiFireplace
 
-Contributions are very welcome — especially new fireplace styles! Whether you're crafting a cozy realistic hearth, a pixel-art dungeon torch, an animated surrealist cosmos, or something delightfully unhinged, here is how to build one that runs silky-smooth at 1080p on a Raspberry Pi 4B.
+Contributions are very welcome — especially new TV-in-the-fireplace styles! Whether you're crafting a cozy realistic hearth, a pixel-art dungeon firebox, an animated cosmic portal, or something delightfully unhinged, here is how to build one that runs silky-smooth at 1080p on a Raspberry Pi 4B.
 
 ## Requirements for Any Contributed Fireplace
 
@@ -54,9 +54,10 @@ frame.size = (96, 54)      # integer divisor of 1920x1080
 frame.scale = "neighbor"   # crisp nearest-neighbor pixel edges
 ```
 
-## Design Tips for TVs Covering a Real Fireplace
+## Design Tips for TVs Inside a Real Fireplace
+- **Frame INSIDE the firebox (no "fireplace inside a fireplace"):** Because the screen sits inside a real mantel and surround, straight-on full-bleed interior firebox views with deep dark soot-charcoal outer edges look dramatically more convincing than wide living-room scenes with a second mantel drawn inside the screen.
 - **No shaky handheld video:** If using real footage, the camera must be 100% tripod-locked.
-- **Mind dark-room contrast:** TVs inside a fireplace look best when the surrounding room/edges stay rich and dark so the firelight pops without washing out the room.
+- **Mind dark-room contrast:** TVs inside a fireplace look best when the surrounding edges stay rich and dark so the firelight pops without washing out the room.
 - **Avoid blown-out white cores:** Keep flame highlights rich amber-gold with only small incandescent inner filaments.
 - **Avoid trademarks/IP:** Keep character names and art original.
 

@@ -692,6 +692,236 @@ def style_armageddon():
     return frame
 
 
+# ---------------------------------------------------------------- armageddon cavern (firebox v2)
+def style_armageddon_cavern():
+    """TV-in-the-fireplace v2 of Armageddon: dark soot-framed rocky firebox cavern
+    opening straight into Anne Spalter's rotating psychedelic spiral portal, painted
+    UFOs & turquoise tractor beam, comets, starry-eyed aliens nestled on the dark
+    rocky hearth ledges, and lush cosmic-hearth flames."""
+    from PIL import Image
+
+    F = FPS * LOOP_S
+    rng = np.random.default_rng(2027)
+
+    bg_im = Image.open(os.path.join(ASSETS, "armageddon_v2_bg.jpg")).convert("RGB")
+    AW, AH = bg_im.size
+    bg = np.asarray(bg_im, dtype=np.float32) / 255.0
+
+    ufo_sheet = np.asarray(
+        Image.open(os.path.join(ASSETS, "armageddon_ufos.jpg")).convert("RGB"),
+        dtype=np.float32,
+    ) / 255.0
+    ufo_saucer = _extract_ufo(ufo_sheet, (42, 251, 461, 486), target_w=AW * 0.125)
+    ufo_crystal = _extract_ufo(ufo_sheet, (505, 234, 904, 521), target_w=AW * 0.075)
+    ufo_winged = _extract_ufo(ufo_sheet, (942, 224, 1337, 487), target_w=AW * 0.095)
+
+    YYa, XXa = np.mgrid[0:AH, 0:AW].astype(np.float32)
+    Ua, Va = XXa / AW, 1.0 - YYa / AH
+
+    # Rotating spiral portal in upper-right cosmic opening (u=0.678, y=0.200)
+    pcx, pcy = 0.678 * AW, 0.200 * AH
+    pr = 0.132 * AH
+    py0, py1 = max(0, int(pcy - pr - 4)), min(AH, int(pcy + pr + 5))
+    px0, px1 = max(0, int(pcx - pr - 4)), min(AW, int(pcx + pr + 5))
+    pdx = XXa[py0:py1, px0:px1] - pcx
+    pdy = YYa[py0:py1, px0:px1] - pcy
+    pdist = np.sqrt(pdx * pdx + pdy * pdy)
+    pmask = smoothstep(pr * 1.02, pr * 0.72, pdist)[..., None]
+    pring = np.exp(-((pdist - pr * 0.68) / (pr * 0.22)) ** 2)[..., None]
+
+    # Cavern sky opening mask so UFOs & comets glide cleanly inside the cosmic opening
+    sky_mask = (
+        smoothstep(0.18, 0.26, Ua) * smoothstep(0.86, 0.78, Ua) *
+        smoothstep(0.04, 0.10, 1.0 - Va) * smoothstep(0.56, 0.44, 1.0 - Va)
+    )
+
+    fw, fh = AW // 2, AH // 2
+    hearth_stops = [
+        (0.00, (0, 0, 0)),
+        (0.12, (62, 6, 42)),
+        (0.28, (190, 26, 42)),
+        (0.48, (242, 82, 16)),
+        (0.68, (255, 152, 28)),
+        (0.86, (255, 212, 88)),
+        (1.04, (255, 242, 178)),
+    ]
+    cosmic_wisp_stops = [
+        (0.00, (0, 0, 0)),
+        (0.24, (0, 0, 0)),
+        (0.54, (185, 22, 210)),
+        (0.82, (35, 240, 230)),
+        (1.05, (200, 255, 250)),
+    ]
+    eval_flame = _make_flame_engine(
+        fw, fh, F,
+        bed_spots=[(0.385, 0.042, 0.56), (0.435, 0.050, 0.84), (0.485, 0.058, 1.00),
+                   (0.538, 0.050, 0.82), (0.588, 0.040, 0.54)],
+        root_fn=lambda u: 0.205 + 0.045 * np.exp(-((u - 0.485) / 0.088) ** 2),
+        height_frac=0.43,
+        seed=751,
+        speeds=(7, 5, 3),
+        warp_amp=14.0,
+        stops=hearth_stops,
+        wisp_stops=cosmic_wisp_stops,
+        wisp_weight=0.42,
+    )
+
+    d_fire = np.sqrt(((Ua - 0.485) * 1.40) ** 2 + ((Va - 0.26) * 1.60) ** 2)
+    fire_bounce = np.exp(-(d_fire / 0.45) ** 2) * smoothstep(0.66, 0.20, Va)
+    coal_glow_mask = np.exp(-((Ua - 0.485) / 0.13) ** 2) * np.exp(-((Va - 0.155) / 0.055) ** 2)
+
+    sparks = [
+        (rng.uniform(0.39, 0.58), rng.uniform(0, 1), rng.uniform(0.32, 0.62),
+         int(rng.integers(1, 4)), rng.uniform(0.006, 0.020), rng.uniform(2.2, 4.4),
+         rng.choice([0, 0, 0, 1, 2]))
+        for _ in range(42)
+    ]
+    spark_cols = [
+        np.array([1.0, 0.72, 0.22], np.float32),
+        np.array([1.0, 0.30, 0.85], np.float32),
+        np.array([0.25, 0.96, 1.0], np.float32),
+    ]
+    comets = [
+        (0.54, 0.08, 0.08, 1, 0.30, 0.20, (0.35, 0.95, 1.0)),
+        (0.45, 0.06, 0.44, 1, 0.24, 0.18, (1.0, 0.45, 0.90)),
+        (0.60, 0.07, 0.74, 2, 0.25, 0.16, (1.0, 0.88, 0.45)),
+    ]
+    stars = [
+        (rng.uniform(0.22, 0.80) * AW, rng.uniform(0.07, 0.42) * AH,
+         rng.uniform(0, 2 * np.pi), int(rng.integers(2, 6)), rng.uniform(1.6, 3.2))
+        for _ in range(28)
+    ]
+    antennae = [
+        (0.114 * AW, 0.418 * AH, (0.35, 0.95, 1.0), 0.0),
+        (0.180 * AW, 0.427 * AH, (0.95, 0.45, 1.0), 0.25),
+        (0.892 * AW, 0.382 * AH, (1.0, 0.85, 0.30), 0.5),
+        (0.945 * AW, 0.395 * AH, (0.45, 0.95, 0.95), 0.75),
+    ]
+    crystals = [
+        (0.708 * AW, 0.67 * AH, 26.0, (0.75, 0.35, 1.0), 0.7),
+        (0.712 * AW, 0.77 * AH, 22.0, (0.20, 0.95, 0.90), 0.4),
+        (0.955 * AW, 0.89 * AH, 36.0, (0.30, 0.95, 1.0), 0.2),
+    ]
+    mallow_xy = (0.343 * AW, 0.635 * AH)
+    beam_motes = [
+        (rng.uniform(-0.7, 0.7), rng.uniform(0, 1), int(rng.integers(2, 5)))
+        for _ in range(12)
+    ]
+
+    def frame(f):
+        t = f / F
+        img = bg.copy()
+
+        # Rotate kaleidoscopic spiral portal
+        ang = 2.0 * np.pi * t * 1.0
+        ca, sa = np.cos(ang), np.sin(ang)
+        sx = np.clip(pcx + pdx * ca - pdy * sa, 0, AW - 2)
+        sy = np.clip(pcy + pdx * sa + pdy * ca, 0, AH - 2)
+        ix, iy = sx.astype(np.int32), sy.astype(np.int32)
+        fx, fy = (sx - ix)[..., None], (sy - iy)[..., None]
+        rot = (bg[iy, ix] * (1 - fx) * (1 - fy) +
+               bg[iy, ix + 1] * fx * (1 - fy) +
+               bg[iy + 1, ix] * (1 - fx) * fy +
+               bg[iy + 1, ix + 1] * fx * fy)
+        img[py0:py1, px0:px1] = img[py0:py1, px0:px1] * (1.0 - pmask) + rot * pmask
+        img[py0:py1, px0:px1] += pring * (0.14 + 0.10 * np.sin(2.0 * np.pi * 3 * t)) * np.array([0.45, 0.85, 1.0], np.float32)
+
+        for stx, sty, sph, scyc, sr in stars:
+            tw = 0.5 + 0.5 * np.sin(2.0 * np.pi * scyc * t + sph)
+            _glow_at(img, XXa, YYa, stx, sty, sr, (0.85, 0.92, 1.0), 0.35 * (tw ** 3))
+
+        for cx0, cy0, ph, cyc, dx_span, dy_span, col in comets:
+            p = (t * cyc + ph) % 1.0
+            if p < 0.38:
+                u_p = p / 0.38
+                env = np.sin(np.pi * u_p) ** 0.7
+                for k in range(12):
+                    q = u_p - k * 0.016
+                    if q < 0:
+                        continue
+                    mx = (cx0 - dx_span * q) * AW
+                    my = (cy0 + dy_span * q) * AH
+                    fade = ((1.0 - k / 12.0) ** 1.7) * env
+                    _glow_at(img, XXa, YYa, mx, my, 2.5 + 3.5 * fade, col, 0.70 * fade)
+
+        # Hovering retro saucer inside the dark left-center cosmic cavern opening
+        sx_ufo = (0.34 + 0.065 * np.sin(2.0 * np.pi * t)) * AW
+        sy_ufo = (0.22 + 0.028 * np.sin(4.0 * np.pi * t)) * AH
+        beam_strength = smoothstep(0.30, 0.36, sx_ufo / AW) * (0.72 + 0.28 * np.sin(2.0 * np.pi * 4 * t))
+        if beam_strength > 0.02:
+            btop = sy_ufo + AH * 0.032
+            bbot = AH * 0.54
+            by0, by1 = max(0, int(btop)), min(AH, int(bbot))
+            bx0, bx1 = max(0, int(sx_ufo - AW * 0.08)), min(AW, int(sx_ufo + AW * 0.08))
+            if by1 > by0 and bx1 > bx0:
+                depth = np.clip((YYa[by0:by1, bx0:bx1] - btop) / (bbot - btop), 0.0, 1.0)
+                half_w = AW * (0.014 + 0.048 * depth)
+                dx_b = np.abs(XXa[by0:by1, bx0:bx1] - sx_ufo)
+                cone = smoothstep(half_w + 6.0, half_w - 6.0, dx_b)
+                rings = 0.62 + 0.38 * np.sin(2.0 * np.pi * (depth * 5.0 + 3.0 * t))
+                fade_v = smoothstep(0.0, 0.12, depth) * smoothstep(1.0, 0.65, depth)
+                beam_col = np.array([0.22, 0.96, 0.92], np.float32) * (1.0 - 0.35 * depth[..., None]) \
+                         + np.array([0.85, 0.35, 1.0], np.float32) * (0.35 * depth[..., None])
+                img[by0:by1, bx0:bx1] += (cone * rings * fade_v * beam_strength * 0.48)[..., None] * beam_col
+            for moff, mph, mcyc in beam_motes:
+                mp = (t * mcyc + mph) % 1.0
+                my = bbot - mp * (bbot - btop)
+                depth_m = (my - btop) / max(1.0, bbot - btop)
+                mx = sx_ufo + moff * AW * (0.012 + 0.040 * depth_m)
+                _glow_at(img, XXa, YYa, mx, my, 4.0, (0.55, 1.0, 0.98), 0.85 * np.sin(np.pi * mp) * beam_strength)
+
+        _composite_sprite(img, sx_ufo, sy_ufo, *ufo_saucer, brightness=1.02, glow_boost=0.45)
+
+        # Distant crystal ship gliding right-to-left across the cosmic cavern opening
+        cp = (t + 0.22) % 1.0
+        if 0.08 < cp < 0.92:
+            u_c = (cp - 0.08) / 0.84
+            env_c = np.sin(np.pi * u_c) ** 0.5
+            cx_ufo = (0.76 - 0.50 * u_c) * AW
+            cy_ufo = (0.34 + 0.025 * np.sin(2.0 * np.pi * (2 * t + 0.3))) * AH
+            _composite_sprite(img, cx_ufo, cy_ufo, *ufo_crystal, brightness=1.02 * env_c, glow_boost=0.48 * env_c)
+
+        # Winged saucer gliding left-to-right near upper portal
+        wp = (t + 0.62) % 1.0
+        if 0.12 < wp < 0.88:
+            u_w = (wp - 0.12) / 0.76
+            env_w = np.sin(np.pi * u_w) ** 0.5
+            wx_ufo = (0.24 + 0.52 * u_w) * AW
+            wy_ufo = (0.14 + 0.022 * np.sin(2.0 * np.pi * 3 * t)) * AH
+            _composite_sprite(img, wx_ufo, wy_ufo, *ufo_winged, brightness=1.02 * env_w, glow_boost=0.45 * env_w)
+
+        # Lush cosmic hearth flames
+        heat, f_half = eval_flame(f)
+        flame_full = _upsample_rgb(f_half, AW, AH)
+        flicker = float(np.clip(heat.mean() * 15.0, 0.45, 1.25))
+        img += (fire_bounce * (0.12 * flicker))[..., None] * np.array([1.0, 0.42, 0.12], np.float32)
+        img += (coal_glow_mask * (0.16 + 0.15 * flicker))[..., None] * np.array([1.0, 0.40, 0.07], np.float32)
+
+        f_lum = np.clip(flame_full.max(axis=2, keepdims=True) * 1.10, 0.0, 1.0)
+        img = img * (1.0 - 0.78 * f_lum) + flame_full * (0.96 + 0.10 * (1.0 - f_lum))
+
+        for sx0, sp0, sp_h, scyc, swob, srad, scol_i in sparks:
+            p = (sp0 + t * scyc) % 1.0
+            vy = 0.25 + p * sp_h
+            vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
+            life = np.sin(np.pi * p) ** 1.6
+            _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, spark_cols[scol_i], 0.95 * life)
+
+        for ax, ay, acol, aph in antennae:
+            ap = 0.55 + 0.45 * np.sin(2.0 * np.pi * (2 * t + aph))
+            _glow_at(img, XXa, YYa, ax, ay, 16.0, acol, 0.55 * ap)
+        for crx, cry, crr, crcol, cph in crystals:
+            cp_ = 0.5 + 0.5 * np.sin(2.0 * np.pi * (t + cph))
+            _glow_at(img, XXa, YYa, crx, cry, crr, crcol, 0.20 * cp_)
+        _glow_at(img, XXa, YYa, mallow_xy[0], mallow_xy[1], 28.0, (1.0, 0.62, 0.22), 0.22 + 0.16 * flicker)
+
+        return np.clip(img, 0.0, 1.0)
+
+    frame.size = (AW, AH)
+    frame.scale = "lanczos"
+    return frame
+
+
 VIGNETTE = (1 - 0.35 * (((U - 0.5) * 1.6) ** 2 + ((V - 0.5) * 1.4) ** 2)).astype(np.float32)
 
 
@@ -857,68 +1087,68 @@ def style_realistic():
 # ---------------------------------------------------------------- miso & salem
 def style_miso_salem():
     """Miso (snowshoe Siamese) and Salem (fluffy black cat) fast asleep on a plush
-    sheepskin rug in front of a cozy brick fireplace — with gentle sleeping breathing,
-    dancing oak hearth flames, rising sparks, and warm firelight on their fur."""
+    sheepskin rug right at the lip of a full-bleed dark soot-stained brick firebox —
+    with gentle sleeping breathing, lush oak hearth flames, rising sparks, and warm
+    firelight dancing on their fur."""
     F = FPS * LOOP_S
     rng = np.random.default_rng(202)
     bg, AW, AH = _load_bg("miso_salem_bg.jpg")
     YYa, XXa = np.mgrid[0:AH, 0:AW].astype(np.float32)
     Ua, Va = XXa / AW, 1.0 - YYa / AH
 
-    # Clean firebox interior clipping mask (brick opening: u=0.25..0.75, y=0.04..0.55)
+    # Full-bleed firebox cavity above the sleeping cats (u=0.31..0.69, y=0.01..0.52)
     box_mask = (
-        smoothstep(0.25, 0.31, Ua) * smoothstep(0.75, 0.69, Ua) *
-        smoothstep(0.03, 0.08, 1.0 - Va) * smoothstep(0.56, 0.50, 1.0 - Va)
+        smoothstep(0.28, 0.34, Ua) * smoothstep(0.72, 0.66, Ua) *
+        smoothstep(0.00, 0.05, 1.0 - Va) * smoothstep(0.54, 0.45, 1.0 - Va)
     )[..., None]
 
     fw, fh = AW // 2, AH // 2
     eval_flame = _make_flame_engine(
         fw, fh, F,
-        bed_spots=[(0.41, 0.035, 0.62), (0.46, 0.042, 0.88), (0.50, 0.048, 0.98),
-                   (0.545, 0.042, 0.85), (0.59, 0.035, 0.56)],
-        root_fn=lambda u: 0.54 + 0.055 * np.exp(-((u - 0.50) / 0.075) ** 2),
-        height_frac=0.33,
+        bed_spots=[(0.40, 0.038, 0.64), (0.455, 0.046, 0.90), (0.50, 0.052, 1.00),
+                   (0.548, 0.046, 0.88), (0.598, 0.036, 0.58)],
+        root_fn=lambda u: 0.58 + 0.055 * np.exp(-((u - 0.50) / 0.085) ** 2),
+        height_frac=0.31,
         seed=851,
         speeds=(6, 4, 2),
-        warp_amp=11.0,
+        warp_amp=12.0,
     )
 
     # Gentle sleeping breathing displacement masks on Miso (left) & Salem (right)
-    # Miso's curled torso: u=0.33..0.48, y=0.61..0.75
-    miso_w = np.exp(-(((Ua - 0.405) / 0.072) ** 2 + (((1.0 - Va) - 0.665) / 0.055) ** 2))
-    # Salem's fluffy torso: u=0.54..0.76, y=0.59..0.75
-    salem_w = np.exp(-(((Ua - 0.645) / 0.095) ** 2 + (((1.0 - Va) - 0.655) / 0.062) ** 2))
+    # Miso curled torso: u=0.28..0.50, y=0.59..0.76
+    miso_w = np.exp(-(((Ua - 0.395) / 0.082) ** 2 + (((1.0 - Va) - 0.670) / 0.062) ** 2))
+    # Salem fluffy torso: u=0.52..0.82, y=0.59..0.77
+    salem_w = np.exp(-(((Ua - 0.655) / 0.105) ** 2 + (((1.0 - Va) - 0.675) / 0.068) ** 2))
 
-    # Precompute cat breathing patch slice (bottom half only -> super fast!)
-    by0, by1 = int(AH * 0.55), int(AH * 0.82)
-    bx0, bx1 = int(AW * 0.25), int(AW * 0.86)
+    by0, by1 = int(AH * 0.56), int(AH * 0.84)
+    bx0, bx1 = int(AW * 0.22), int(AW * 0.88)
     cat_xx = XXa[by0:by1, bx0:bx1]
     cat_yy = YYa[by0:by1, bx0:bx1]
     cat_mw = miso_w[by0:by1, bx0:bx1]
     cat_sw = salem_w[by0:by1, bx0:bx1]
 
-    # Firelight glow on brick hearth & cat fur rims
-    d_fire = np.sqrt(((Ua - 0.50) * 1.35) ** 2 + ((Va - 0.62) * 1.55) ** 2)
-    bounce = np.exp(-(d_fire / 0.52) ** 2)
+    # Firelight glow on dark angled firebricks & cat fur rims
+    d_fire = np.sqrt(((Ua - 0.50) * 1.25) ** 2 + ((Va - 0.66) * 1.45) ** 2)
+    bounce = np.exp(-(d_fire / 0.56) ** 2)
     fur_rim = (
-        np.exp(-(((Ua - 0.40) / 0.14) ** 2 + (((1.0 - Va) - 0.62) / 0.06) ** 2)) +
-        np.exp(-(((Ua - 0.65) / 0.17) ** 2 + (((1.0 - Va) - 0.61) / 0.06) ** 2))
+        np.exp(-(((Ua - 0.39) / 0.14) ** 2 + (((1.0 - Va) - 0.61) / 0.06) ** 2)) +
+        np.exp(-(((Ua - 0.66) / 0.17) ** 2 + (((1.0 - Va) - 0.60) / 0.06) ** 2))
     )
-    coal_mask = np.exp(-((Ua - 0.50) / 0.11) ** 2) * np.exp(-((Va - 0.48) / 0.035) ** 2)
+    coal_mask = np.exp(-((Ua - 0.50) / 0.12) ** 2) * np.exp(-((Va - 0.50) / 0.045) ** 2)
 
     sparks = [
-        (rng.uniform(0.41, 0.59), rng.uniform(0, 1), rng.uniform(0.18, 0.34),
-         int(rng.integers(1, 4)), rng.uniform(0.004, 0.012), rng.uniform(1.6, 2.8))
-        for _ in range(26)
+        (rng.uniform(0.40, 0.60), rng.uniform(0, 1), rng.uniform(0.20, 0.36),
+         int(rng.integers(1, 4)), rng.uniform(0.005, 0.014), rng.uniform(2.0, 3.6))
+        for _ in range(30)
     ]
 
     def frame(f):
         t = f / F
         img = bg.copy()
 
-        # Subtle peaceful sleeping breathing (Miso: 5 breaths/20s, Salem: 4 breaths/20s)
-        dy_miso = 2.6 * np.sin(2.0 * np.pi * 5 * t)
-        dy_salem = 3.2 * np.sin(2.0 * np.pi * 4 * t + 1.1)
+        # Peaceful sleeping breathing (Miso: 5 breaths/20s, Salem: 4 breaths/20s)
+        dy_miso = 3.2 * np.sin(2.0 * np.pi * 5 * t)
+        dy_salem = 4.0 * np.sin(2.0 * np.pi * 4 * t + 1.1)
         sy = np.clip(cat_yy + cat_mw * dy_miso + cat_sw * dy_salem, 0, AH - 2)
         iy = sy.astype(np.int32)
         fy = (sy - iy)[..., None]
@@ -928,20 +1158,21 @@ def style_miso_salem():
         heat, f_half = eval_flame(f)
         flame_full = _upsample_rgb(f_half, AW, AH) * box_mask
 
-        flick = float(np.clip(heat.mean() * 20.0, 0.45, 1.25))
+        flick = float(np.clip(heat.mean() * 18.0, 0.45, 1.25))
+        img *= (1.0 + bounce[..., None] * (0.14 * (flick - 0.65)))
         img += (bounce * 0.075 * flick)[..., None] * np.array([1.0, 0.44, 0.10], np.float32)
-        img += (fur_rim * 0.09 * flick)[..., None] * np.array([1.0, 0.50, 0.14], np.float32)
-        img += (coal_mask * (0.16 + 0.14 * flick))[..., None] * np.array([1.0, 0.36, 0.05], np.float32)
+        img += (fur_rim * 0.11 * flick)[..., None] * np.array([1.0, 0.50, 0.14], np.float32)
+        img += (coal_mask * (0.18 + 0.16 * flick))[..., None] * np.array([1.0, 0.36, 0.05], np.float32)
 
         f_lum = np.clip(flame_full.max(axis=2, keepdims=True) * 1.08, 0.0, 1.0)
         img = img * (1.0 - 0.74 * f_lum) + flame_full * (0.98 + 0.08 * (1.0 - f_lum))
 
         for sx0, sp0, sph, scyc, swob, srad in sparks:
             p = (sp0 + t * scyc) % 1.0
-            vy = 0.58 + p * sph
+            vy = 0.62 + p * sph
             vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
             life = np.sin(np.pi * p) ** 1.6
-            _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, (1.0, 0.70, 0.22), 0.85 * life)
+            _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, (1.0, 0.70, 0.22), 0.88 * life)
 
         return np.clip(img, 0.0, 1.0)
 
@@ -1059,101 +1290,383 @@ def style_vaporwave():
     return frame
 
 
-# ---------------------------------------------------------------- 16-bit RPG tavern
+# ---------------------------------------------------------------- vaporwave firebox (v2)
+def style_vaporwave_hearth():
+    """TV-in-the-fireplace v2 of Vaporwave: matte-black obsidian grid firebox walls
+    melting into the real hearth, neon chrome grate with magenta-cyan embers, electric
+    plasma flames, pulsing sliced sunset sun, and shimmering neon ocean horizon."""
+    F = FPS * LOOP_S
+    rng = np.random.default_rng(1986)
+    bg, AW, AH = _load_bg("vaporwave_v2_bg.jpg")
+    YYa, XXa = np.mgrid[0:AH, 0:AW].astype(np.float32)
+    Ua, Va = XXa / AW, 1.0 - YYa / AH
+
+    fw, fh = AW // 2, AH // 2
+    vapor_stops = [
+        (0.00, (0, 0, 0)),
+        (0.14, (52, 6, 95)),
+        (0.32, (195, 16, 175)),
+        (0.54, (255, 58, 168)),
+        (0.74, (75, 220, 255)),
+        (0.92, (215, 245, 255)),
+        (1.08, (255, 240, 255)),
+    ]
+    eval_flame = _make_flame_engine(
+        fw, fh, F,
+        bed_spots=[(0.39, 0.042, 0.62), (0.445, 0.050, 0.90), (0.50, 0.056, 1.00),
+                   (0.555, 0.050, 0.90), (0.61, 0.042, 0.62)],
+        root_fn=lambda u: 0.235 + 0.038 * np.exp(-((u - 0.50) / 0.09) ** 2),
+        height_frac=0.35,
+        seed=889,
+        speeds=(6, 4, 2),
+        warp_amp=13.0,
+        stops=vapor_stops,
+    )
+
+    # Shimmering neon grid reflection band strictly inside the back glass window (u=0.29..0.71, y=0.50..0.72)
+    wy0, wy1 = int(AH * 0.50), int(AH * 0.66)
+    w_xx = XXa[wy0:wy1, :]
+    w_yy = YYa[wy0:wy1, :]
+    w_u = Ua[wy0:wy1, :]
+    water_mask = smoothstep(0.28, 0.31, w_u) * smoothstep(0.72, 0.69, w_u)
+
+    scanlines = (1.0 - 0.04 * ((YYa.astype(np.int32) % 3) == 0).astype(np.float32))[..., None]
+    d_fire = np.sqrt(((Ua - 0.50) * 1.25) ** 2 + ((Va - 0.30) * 1.65) ** 2)
+    hearth_glow = np.exp(-(d_fire / 0.45) ** 2)
+    floor_refl = np.exp(-((Ua - 0.50) / 0.16) ** 2) * np.exp(-(((1.0 - Va) - 0.87) / 0.07) ** 2)
+    sun_halo = np.exp(-(((Ua - 0.50) / 0.14) ** 2 + (((1.0 - Va) - 0.41) / 0.16) ** 2))
+
+    sparks = [
+        (rng.uniform(0.38, 0.62), rng.uniform(0, 1), rng.uniform(0.26, 0.52),
+         int(rng.integers(1, 4)), rng.uniform(0.005, 0.015), rng.uniform(2.2, 4.0), i % 2)
+        for i in range(34)
+    ]
+    sp_cols = [np.array([0.22, 0.95, 1.0], np.float32), np.array([1.0, 0.28, 0.85], np.float32)]
+
+    def frame(f):
+        t = f / F
+        img = bg.copy()
+
+        wave = water_mask * (3.5 * np.sin(2.0 * np.pi * (w_yy / 14.0 - 3.0 * t) + w_xx / 110.0))
+        sx = np.clip(w_xx + wave, 0, AW - 2)
+        ix = sx.astype(np.int32)
+        fx = (sx - ix)[..., None]
+        iy = w_yy.astype(np.int32)
+        img[wy0:wy1, :] = bg[iy, ix] * (1.0 - fx) + bg[iy, ix + 1] * fx
+
+        sun_p = 0.5 + 0.5 * np.sin(2.0 * np.pi * 2 * t)
+        img += (sun_halo * (0.06 + 0.07 * sun_p))[..., None] * np.array([1.0, 0.35, 0.72], np.float32)
+
+        heat, f_half = eval_flame(f)
+        flame_full = _upsample_rgb(f_half, AW, AH)
+        flick = float(np.clip(heat.mean() * 15.0, 0.45, 1.25))
+
+        img += (hearth_glow * 0.12 * flick)[..., None] * np.array([0.85, 0.22, 1.0], np.float32)
+        img += (floor_refl * (0.14 * flick))[..., None] * np.array([0.75, 0.30, 1.0], np.float32)
+
+        f_lum = np.clip(flame_full.max(axis=2, keepdims=True) * 1.12, 0.0, 1.0)
+        img = img * (1.0 - 0.76 * f_lum) + flame_full * (0.98 + 0.10 * (1.0 - f_lum))
+
+        for sx0, sp0, sph, scyc, swob, srad, ci in sparks:
+            p = (sp0 + t * scyc) % 1.0
+            vy = 0.26 + p * sph
+            vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
+            life = np.sin(np.pi * p) ** 1.5
+            _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, sp_cols[ci], 0.92 * life)
+
+        return np.clip(img * scanlines, 0.0, 1.0)
+
+    frame.size = (AW, AH)
+    frame.scale = "lanczos"
+    return frame
+
+
+# ---------------------------------------------------------------- 16-bit RPG tavern (full-bleed SNES stone firebox)
 def style_rpg():
-    """Super pixelated 16-bit SNES RPG tavern fireplace: rendered at crisp 344x192
-    pixel resolution with nearest-neighbor scaling to 1080p, stepped 6-color pixel
-    flames inside the arched cobblestone firebox, 1-pixel rising sparks, flickering
-    mantel candle, and a gently breathing sleeping pixel tabby cat."""
+    """Full-bleed 16-bit SNES RPG medieval stone firebox (240x135 -> exact 8x integer
+    nearest-neighbor scale to 1920x1080): angled dark soot-stained cobblestone firebox
+    walls, hanging pixel cast-iron cauldron with rising pixel steam, wrought-iron grate
+    & charred pixel oak logs, sleeping pixel tabby cat on the warm hearthstone corner,
+    bold 6-color stepped SNES flames, and crisp 1-pixel rising sparks."""
     from PIL import Image
+    PW, PH = 240, 135
     F = FPS * LOOP_S
     rng = np.random.default_rng(1995)
-
-    # Downsample to crisp 16-bit pixel grid (344x192 -> 5.6x chunky pixel scale at 1080p!)
-    im = Image.open(os.path.join(ASSETS, "rpg_bg.jpg")).convert("RGB")
-    PW, PH = 344, 192
-    bg = np.asarray(im.resize((PW, PH), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
     YYp, XXp = np.mgrid[0:PH, 0:PW].astype(np.float32)
     Up, Vp = XXp / PW, 1.0 - YYp / PH
 
-    # Arched firebox opening mask (u=0.38..0.62, y=0.45..0.73 so front iron grate & logs show crisply)
-    arch_top = 0.455 + 0.065 * ((Up - 0.50) / 0.125) ** 2
-    in_arch = ((Up >= 0.375) & (Up <= 0.625) & ((1.0 - Vp) >= arch_top) & ((1.0 - Vp) <= 0.725)).astype(np.float32)
+    # --- 1. Full-bleed angled medieval stone firebox (SNES 16-bit dithered stone blocks) ---
+    stone_id = np.zeros((PH, PW), np.int32)
+    is_mortar = np.zeros((PH, PW), dtype=bool)
+    is_hi = np.zeros((PH, PW), dtype=bool)
+    is_floor = YYp >= 112
+    # Angled side walls taper inward from x=0..46 (left) and x=194..240 (right)
+    wall_l = 44 - ((112 - np.minimum(YYp, 112)) * 0.10)
+    wall_r = 196 + ((112 - np.minimum(YYp, 112)) * 0.10)
+    is_side_l = (XXp < wall_l) & (~is_floor)
+    is_side_r = (XXp >= wall_r) & (~is_floor)
 
+    # Back cobblestone wall: 9px tall x 18px wide staggered stone blocks with beveled top highlights
+    for y in range(112):
+        row = y // 9
+        by = y % 9
+        for x in range(int(wall_l[y, 0]), int(wall_r[y, 0])):
+            off = (row % 2) * 9
+            bx = (x + off) % 18
+            if bx == 0 or by == 0:
+                is_mortar[y, x] = True
+            else:
+                if by == 1 or bx == 1:
+                    is_hi[y, x] = True
+                stone_id[y, x] = (((x + off) // 18) * 7 + row * 13) % 4
+
+    # Angled left/right medieval stone walls with perspective slope
+    for y in range(112):
+        wl = int(wall_l[y, 0])
+        wr = int(wall_r[y, 0])
+        for x in range(wl):
+            sy = y + (wl - x) // 3
+            row = sy // 10
+            bx = (x + (row % 2) * 7) % 14
+            by = sy % 10
+            if bx == 0 or by == 0:
+                is_mortar[y, x] = True
+            else:
+                if by == 1:
+                    is_hi[y, x] = True
+                stone_id[y, x] = ((x // 14) * 5 + row * 11) % 4
+        for x in range(wr, PW):
+            dx = x - wr
+            sy = y + dx // 3
+            row = sy // 10
+            bx = (dx + (row % 2) * 7) % 14
+            by = sy % 10
+            if bx == 0 or by == 0:
+                is_mortar[y, x] = True
+            else:
+                if by == 1:
+                    is_hi[y, x] = True
+                stone_id[y, x] = ((dx // 14) * 5 + row * 11) % 4
+
+    # Bayer 2x2 dither matrix for authentic 16-bit SNES lighting falloff
+    bayer = ((((YYp.astype(np.int32) & 1) << 1) | (XXp.astype(np.int32) & 1)) / 4.0 - 0.375) * 0.10
+
+    # Deep soot darkening at top/outer edges so it blends seamlessly into a real fireplace
+    d_fire = np.sqrt(((XXp - 120.0) / 86.0) ** 2 + ((YYp - 86.0) / 62.0) ** 2)
+    soot = np.clip(1.0 - 0.85 * np.exp(-(((XXp - 120.0) / 64.0) ** 2 + ((YYp - 12.0) / 34.0) ** 2)), 0.14, 1.0)
+    edge_vig = np.clip(1.0 - 0.55 * (((XXp - 120.0) / 120.0) ** 4), 0.35, 1.0)
+
+    stone_pal = np.array([
+        [0.04, 0.03, 0.03],   # 0: deep pitch soot
+        [0.08, 0.06, 0.05],   # 1: dark soot stone
+        [0.14, 0.09, 0.07],   # 2: shadowed warm stone
+        [0.22, 0.13, 0.08],   # 3: warm brown dungeon stone
+        [0.32, 0.18, 0.10],   # 4: firelit tavern stone
+        [0.44, 0.25, 0.12],   # 5: warm amber highlight stone
+        [0.56, 0.34, 0.16],   # 6: bright edge highlight
+    ], np.float32)
+    mortar_col = np.array([0.03, 0.02, 0.02], np.float32)
+    floor_pal = np.array([
+        [0.07, 0.05, 0.04],
+        [0.14, 0.09, 0.06],
+        [0.22, 0.14, 0.09],
+        [0.31, 0.20, 0.12],
+    ], np.float32)
+    floor_mortar = ((XXp.astype(np.int32) % 22) == 0) | ((YYp.astype(np.int32) % 8) == 0)
+    floor_var = rng.integers(0, 2, size=(PH, PW))
+
+    # --- 2. Pixel wrought-iron cauldron & crane arm on left firebox wall ---
+    caul_mask = np.zeros((PH, PW), dtype=bool)
+    caul_hi = np.zeros((PH, PW), dtype=bool)
+    # Iron bracket & crane arm (x=22..58, y=42..60)
+    caul_mask[44:66, 22:25] = True
+    caul_mask[46:49, 24:60] = True
+    caul_hi[46, 25:59] = True
+    # Diagonal brace & hanging chain
+    for k in range(14):
+        caul_mask[60 - k:62 - k, 24 + k:26 + k] = True
+    caul_mask[49:62, 52:54] = True
+    # Rounded iron pot body centered at (53, 72), rx=12, ry=10
+    cd = ((XXp - 53.0) / 12.0) ** 2 + ((YYp - 73.0) / 10.0) ** 2
+    pot = (cd <= 1.0) & (YYp >= 64)
+    caul_mask |= pot
+    caul_mask[62:65, 43:64] = True  # rim
+    caul_hi[63, 44:63] = True
+    caul_hi |= pot & (XXp >= 58) & (XXp <= 63) & (YYp >= 66) & (YYp <= 79)  # warm firelight rim on pot!
+
+    # --- 3. Chunky 16-bit oak logs + wrought-iron grate ---
+    log_mask = np.zeros((PH, PW), dtype=bool)
+    log_rgb = np.zeros((PH, PW, 3), np.float32)
+    log_crack = np.zeros((PH, PW), dtype=bool)
+
+    c_dk = np.array([0.07, 0.04, 0.03], np.float32)
+    c_md = np.array([0.16, 0.09, 0.05], np.float32)
+    c_hi = np.array([0.28, 0.16, 0.08], np.float32)
+    c_cut = np.array([0.46, 0.27, 0.12], np.float32)
+
+    def draw_log(ax, ay, bx, by, r, seed_l):
+        lrng = np.random.default_rng(seed_l)
+        vx, vy = bx - ax, by - ay
+        l2 = vx * vx + vy * vy + 1e-6
+        tp = np.clip(((XXp - ax) * vx + (YYp - ay) * vy) / l2, 0.0, 1.0)
+        px, py = ax + tp * vx, ay + tp * vy
+        dist = np.sqrt((XXp - px) ** 2 + (YYp - py) ** 2)
+        inside = dist <= r
+        ny = (YYp - py) / max(r, 0.5)
+        tex = lrng.random((PH, PW))
+        col = np.where(ny[..., None] < -0.25, c_hi, np.where(ny[..., None] < 0.35, c_md, c_dk))
+        is_end = (tp < 0.12) | (tp > 0.88)
+        col = np.where(is_end[..., None] & (dist[..., None] < r * 0.85), c_cut, col)
+        log_mask[inside] = True
+        log_rgb[inside] = col[inside]
+        log_crack[inside & (tex > 0.90) & (ny > 0.15)] = True
+
+    draw_log(84, 88, 114, 72, 7.2, 21)
+    draw_log(116, 86, 138, 68, 7.6, 22)
+    draw_log(134, 82, 166, 92, 6.8, 23)
+    draw_log(74, 98, 116, 95, 7.8, 24)
+    draw_log(124, 96, 168, 100, 7.8, 25)
+
+    # Wrought-iron grate
+    grate_mask = np.zeros((PH, PW), dtype=bool)
+    grate_hi = np.zeros((PH, PW), dtype=bool)
+    grate_mask[106:110, 62:178] = True
+    grate_hi[106, 63:177] = True
+    for dy in range(10):
+        grate_mask[109 + dy, max(0, 62 - dy):max(0, 66 - dy)] = True
+        grate_mask[109 + dy, min(PW - 4, 174 + dy):min(PW, 178 + dy)] = True
+    for tx in (64, 80, 96, 112, 128, 144, 160, 174):
+        top_t = 96 if tx in (64, 174) else 99
+        grate_mask[top_t:110, tx:tx + 3] = True
+        grate_hi[top_t:108, tx] = True
+
+    # Coal bed under grate
+    coal_pts = []
+    for y in range(109, 120):
+        span = 46 - (y - 109) * 3
+        for x in range(120 - span, 120 + span, 2):
+            if rng.random() < 0.72:
+                coal_pts.append((x, y, rng.uniform(0, 2 * np.pi), int(rng.integers(1, 4)), rng.uniform(0.35, 1.0)))
+
+    # --- 4. Extract cute sleeping pixel tabby cat from original rpg_bg.jpg & place on warm bottom-right hearthstone! ---
+    src_rpg = Image.open(os.path.join(ASSETS, "rpg_bg.jpg")).convert("RGB")
+    sw_r, sh_r = src_rpg.size
+    cat_crop = src_rpg.crop((int(sw_r * 0.592), int(sh_r * 0.835), int(sw_r * 0.715), int(sh_r * 0.955)))
+    cw, ch = 46, 26
+    cat_rgb = np.asarray(cat_crop.resize((cw, ch), Image.Resampling.NEAREST), dtype=np.float32) / 255.0
+    # Warm orange/black pixel cat sits on dark red rug; keep cat silhouette cleanly via warm-orange/outline luminance mask
+    r_c, g_c, b_c = cat_rgb[..., 0], cat_rgb[..., 1], cat_rgb[..., 2]
+    is_rug = (r_c > 0.25) & (g_c < 0.14) & (b_c < 0.14)
+    cy_grid, cx_grid = np.mgrid[0:ch, 0:cw].astype(np.float32)
+    cat_ell = (((cx_grid - cw * 0.50) / (cw * 0.46)) ** 2 + ((cy_grid - ch * 0.56) / (ch * 0.44)) ** 2) <= 1.0
+    cat_mask = cat_ell & (~is_rug)
+    cat_dx, cat_dy = 184, 105
+
+    # --- 5. Bold 6-color stepped SNES pixel flames ---
     eval_flame = _make_flame_engine(
         PW, PH, F,
-        bed_spots=[(0.43, 0.03, 0.65), (0.47, 0.038, 0.90), (0.505, 0.042, 1.00),
-                   (0.545, 0.036, 0.84), (0.58, 0.028, 0.55)],
-        root_fn=lambda u: 0.285 + 0.035 * np.exp(-((u - 0.50) / 0.07) ** 2),
-        height_frac=0.26,
-        seed=995,
+        bed_spots=[(0.36, 0.042, 0.62), (0.43, 0.052, 0.90), (0.50, 0.060, 1.02),
+                   (0.57, 0.052, 0.88), (0.64, 0.042, 0.60)],
+        root_fn=lambda u: 0.24 + 0.065 * np.exp(-((u - 0.50) / 0.12) ** 2),
+        height_frac=0.54,
+        seed=1996,
         speeds=(5, 3, 2),
-        warp_amp=4.2,
+        warp_amp=5.2,
+    )
+    eval_low = _make_flame_engine(
+        PW, PH, F,
+        bed_spots=[(0.41, 0.04, 0.75), (0.50, 0.05, 0.95), (0.59, 0.04, 0.72)],
+        root_fn=lambda u: np.full_like(u, 0.17),
+        height_frac=0.24,
+        seed=1999,
+        speeds=(4, 2, 1),
+        warp_amp=3.5,
     )
 
-    # Hard-quantized 16-bit SNES fire palette (crisp stepped color bands!)
-    pal = np.array([
-        [0.48, 0.08, 0.05],
-        [0.82, 0.20, 0.06],
-        [0.98, 0.46, 0.09],
-        [1.00, 0.74, 0.18],
-        [1.00, 0.94, 0.55],
-        [1.00, 1.00, 0.88],
+    fire_pal = np.array([
+        [0.46, 0.07, 0.04],
+        [0.82, 0.18, 0.05],
+        [0.98, 0.44, 0.08],
+        [1.00, 0.72, 0.16],
+        [1.00, 0.93, 0.48],
+        [1.00, 0.99, 0.86],
     ], np.float32)
 
-    # Sleeping pixel cat chest region (u=0.62..0.70, y=0.85..0.93)
-    cy0, cy1 = int(PH * 0.83), int(PH * 0.95)
-    cx0, cx1 = int(PW * 0.60), int(PW * 0.72)
-
-    # Candle flame position on left mantel (u=0.381, y=0.228)
-    cand_x, cand_y = int(round(0.381 * PW)), int(round(0.228 * PH))
-
-    # Firelight radius
-    d_fire = np.sqrt(((Up - 0.50) * 1.4) ** 2 + ((Vp - 0.36) * 1.6) ** 2)
-    bounce = np.exp(-(d_fire / 0.45) ** 2)
-
     sparks = [
-        (rng.uniform(0.42, 0.58), rng.uniform(0, 1), rng.uniform(0.14, 0.27),
-         int(rng.integers(1, 4)), rng.uniform(0.008, 0.020))
-        for _ in range(18)
+        (rng.uniform(82, 158), rng.uniform(0, 1), rng.uniform(30, 76),
+         int(rng.integers(1, 4)), rng.uniform(2.0, 5.0))
+        for _ in range(28)
     ]
 
     def frame(f):
-        # Authentic 15fps pixel animation cadence (hold every 2 frames for true SNES charm!)
         pf = (f // 2) * 2
         t = pf / F
-        img = bg.copy()
-
         heat, _ = eval_flame(pf)
-        h_arch = heat * in_arch
-        # Quantize into 6 crisp pixel-art flame tiers
-        tier = np.clip((h_arch * 6.2).astype(np.int32) - 1, -1, 5)
-        fire_mask = tier >= 0
-        fire_col = np.zeros_like(img)
-        fire_col[fire_mask] = pal[tier[fire_mask]]
+        h_low, _ = eval_low(pf)
+        flick = float(np.clip(heat.mean() * 10.5, 0.5, 1.3))
 
-        # Stepped warm firelight flicker on surrounding tavern stones
-        flick = 0.06 * np.sin(2.0 * np.pi * 6 * t) + 0.04 * np.sin(2.0 * np.pi * 11 * t)
-        img = img * (1.0 + bounce[..., None] * flick)
-        img[fire_mask] = fire_col[fire_mask]
+        # 1. Dithered 16-bit stone firebox walls & hearth floor
+        lit = np.clip((1.12 - d_fire * 0.84) * soot * edge_vig * (0.80 + 0.28 * flick) + stone_id * 0.065 + bayer, 0.0, 1.0)
+        s_idx = np.clip((lit * 5.8).astype(np.int32), 0, 5)
+        s_idx = np.where(is_hi, np.minimum(s_idx + 1, 6), s_idx)
+        img = stone_pal[s_idx]
+        img[is_mortar] = mortar_col
 
-        # Crisp 1-pixel rising sparks inside the stone arch
-        for sx0, sp0, sph, scyc, swob in sparks:
-            p = (sp0 + t * scyc) % 1.0
-            vy = 0.28 + p * sph
-            vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
-            px, py = int(round(vx * PW)), int(round((1.0 - vy) * PH))
-            if 0 <= px < PW and 0 <= py < PH and in_arch[py, px] > 0.5:
-                img[py, px] = pal[4 if p < 0.5 else 2]
+        fl_lit = np.clip(((1.05 - np.abs(XXp - 120.0) / 120.0) * 2.4 + floor_var * 0.5 * (0.85 + 0.2 * flick)).astype(np.int32), 0, 3)
+        img[is_floor] = floor_pal[fl_lit[is_floor]]
+        img[is_floor & floor_mortar] = mortar_col
 
-        # Flickering pixel candle tip
-        c_shift = 1 if int(t * 20) % 3 == 0 else (-1 if int(t * 20) % 5 == 0 else 0)
-        if 1 <= cand_y < PH - 1 and 1 <= cand_x + c_shift < PW - 1:
-            img[cand_y - 1:cand_y + 1, cand_x + c_shift] = np.array([1.0, 0.95, 0.55], np.float32)
+        # 2. Hanging cast-iron cauldron & rising 16-bit steam pixels
+        img[caul_mask] = np.array([0.07, 0.06, 0.07], np.float32)
+        img[caul_hi] = np.array([0.42, 0.22, 0.10], np.float32) * (0.8 + 0.35 * flick)
+        for sk in range(4):
+            sp = (t * 2 + sk * 0.25) % 1.0
+            sy_p = int(round(60 - sp * 18))
+            sx_p = int(round(53 + 2.5 * np.sin(2.0 * np.pi * (sp * 2 + sk))))
+            if 2 <= sy_p < PH - 2 and 2 <= sx_p < PW - 2:
+                img[sy_p, sx_p:sx_p + 2] = img[sy_p, sx_p:sx_p + 2] * 0.55 + np.array([0.45, 0.42, 0.40], np.float32) * (0.45 * np.sin(np.pi * sp))
 
-        # Cute 1-pixel sleeping breath on the pixel cat's back (4 breaths per 20s)
-        if np.sin(2.0 * np.pi * 4 * t) > 0.35:
-            img[cy0:cy1 - 1, cx0:cx1] = img[cy0 + 1:cy1, cx0:cx1]
+        # 3. Main 16-bit stepped SNES flames
+        tier = np.clip((heat * 6.3).astype(np.int32) - 1, -1, 5)
+        fmask = tier >= 0
+        img[fmask] = fire_pal[tier[fmask]]
+
+        # 4. Chunky pixel logs & glowing cracks
+        front_log = log_mask & ((YYp >= 85) | (tier < 2))
+        img[front_log] = log_rgb[front_log] * (0.80 + 0.32 * flick)
+        crack_pulse = 0.5 + 0.5 * np.sin(2.0 * np.pi * 3 * t)
+        img[log_crack & front_log] = fire_pal[3 if crack_pulse > 0.5 else 2]
+
+        # 5. Lower tongues between logs
+        low_tier = np.clip((h_low * 5.5).astype(np.int32) - 1, -1, 4)
+        low_mask = (low_tier >= 1) & (YYp >= 86) & (YYp <= 112) & (~grate_mask)
+        img[low_mask] = fire_pal[low_tier[low_mask]]
+
+        # 6. Glowing pixel coals under grate
+        for cx, cy, cph, ccyc, cbase in coal_pts:
+            v = cbase * (0.65 + 0.35 * np.sin(2.0 * np.pi * ccyc * t + cph))
+            ci = min(4, max(0, int(v * 4.5)))
+            img[cy:cy + 2, cx:cx + 2] = fire_pal[ci]
+
+        # 7. Wrought-iron grate
+        img[grate_mask] = np.array([0.05, 0.04, 0.04], np.float32)
+        img[grate_hi] = np.array([0.30, 0.17, 0.09], np.float32) * (0.8 + 0.35 * flick)
+
+        # 8. Sleeping pixel tabby cat on warm bottom-right hearthstone corner (gentle 1px breath)
+        breath_dy = -1 if np.sin(2.0 * np.pi * 4 * t) > 0.35 else 0
+        y0c = cat_dy + breath_dy
+        patch = img[y0c:y0c + ch, cat_dx:cat_dx + cw]
+        lit_cat = np.clip(cat_rgb * (0.82 + 0.22 * flick), 0.0, 1.0)
+        patch[cat_mask] = lit_cat[cat_mask]
+        img[y0c:y0c + ch, cat_dx:cat_dx + cw] = patch
+
+        # 9. Crisp 1-pixel rising sparks
+        for ex0, ep0, eh, ecyc, ewob in sparks:
+            ep = (ep0 + t * ecyc) % 1.0
+            ey = int(round(88 - ep * eh))
+            ex = int(round(ex0 + ewob * np.sin(2.0 * np.pi * (t * ecyc * 2 + ep0))))
+            if 4 <= ey <= 92 and 44 <= ex <= 195:
+                img[ey, ex] = fire_pal[4 if ep < 0.45 else (2 if ep < 0.8 else 1)]
 
         return np.clip(img, 0.0, 1.0)
 
@@ -1162,64 +1675,53 @@ def style_rpg():
     return frame
 
 
-# ---------------------------------------------------------------- hearth sprite (storybook watercolor spirit)
+# ---------------------------------------------------------------- hearth sprite (storybook watercolor firebox)
 def style_hearth_sprite():
-    """Hand-painted storybook watercolor cottage hearth with a cheeky, lively
-    animated fire-sprite: dancing watercolor flames with blue magical heart,
-    big expressive blinking & glancing eyes, animated grinning mouth, flickering
-    mantel candles, and cozy cottage firelight."""
+    """Full-bleed hand-painted storybook watercolor stone firebox with a cheeky,
+    lively animated fire-sprite: dancing watercolor flames with blue magical heart,
+    big expressive blinking & glancing eyes, animated grinning mouth, gentle kettle
+    steam, and cozy stone hearth firelight."""
     F = FPS * LOOP_S
     rng = np.random.default_rng(2004)
     bg, AW, AH = _load_bg("hearth_sprite_bg.jpg")
     YYa, XXa = np.mgrid[0:AH, 0:AW].astype(np.float32)
     Ua, Va = XXa / AW, 1.0 - YYa / AH
 
-    # Stone hearth arch opening mask (u=0.28..0.72, y=0.34..0.82)
-    arch_top = 0.34 + 0.14 * ((Ua - 0.50) / 0.22) ** 2
+    # Soft firebox interior mask (u=0.22..0.80, y=0.06..0.82)
     hearth_mask = (
-        smoothstep(0.26, 0.30, Ua) * smoothstep(0.74, 0.70, Ua) *
-        smoothstep(arch_top - 0.02, arch_top + 0.03, 1.0 - Va) *
-        smoothstep(0.84, 0.77, 1.0 - Va)
+        smoothstep(0.20, 0.26, Ua) * smoothstep(0.82, 0.76, Ua) *
+        smoothstep(0.04, 0.10, 1.0 - Va) * smoothstep(0.84, 0.76, 1.0 - Va)
     )[..., None]
 
     fw, fh = AW // 2, AH // 2
-    # Warm storybook watercolor fire palette
     sprite_stops = [
         (0.00, (0, 0, 0)),
-        (0.14, (135, 18, 12)),     # rich vermilion-red outline glow
-        (0.32, (228, 52, 16)),     # vivid storybook orange-red
-        (0.54, (255, 128, 22)),    # warm cheerful tangerine
-        (0.76, (255, 198, 48)),    # golden yellow body
-        (0.94, (255, 240, 130)),   # bright sunny center
+        (0.14, (135, 18, 12)),
+        (0.32, (228, 52, 16)),
+        (0.54, (255, 128, 22)),
+        (0.76, (255, 198, 48)),
+        (0.94, (255, 240, 130)),
         (1.08, (255, 252, 215)),
     ]
     eval_flame = _make_flame_engine(
         fw, fh, F,
-        bed_spots=[(0.445, 0.035, 0.65), (0.485, 0.042, 0.96), (0.515, 0.042, 0.96), (0.555, 0.035, 0.65)],
-        root_fn=lambda u: 0.23 + 0.04 * np.exp(-((u - 0.50) / 0.07) ** 2),
-        height_frac=0.35,
+        bed_spots=[(0.415, 0.044, 0.66), (0.470, 0.052, 0.96), (0.530, 0.052, 0.96), (0.585, 0.044, 0.66)],
+        root_fn=lambda u: 0.22 + 0.05 * np.exp(-((u - 0.505) / 0.09) ** 2),
+        height_frac=0.47,
         seed=904,
         speeds=(6, 4, 2),
-        warp_amp=12.0,
+        warp_amp=14.0,
         stops=sprite_stops,
     )
 
-    # Candle anchor points for gentle twinkle
-    candles = [
-        (0.203 * AW, 0.028 * AH),
-        (0.256 * AW, 0.028 * AH),
-        (0.799 * AW, 0.068 * AH),
-        (0.934 * AW, 0.415 * AH),
-        (0.967 * AW, 0.466 * AH),
-    ]
-
-    d_fire = np.sqrt(((Ua - 0.50) * 1.25) ** 2 + ((Va - 0.36) * 1.45) ** 2)
-    bounce = np.exp(-(d_fire / 0.52) ** 2)
+    d_fire = np.sqrt(((Ua - 0.505) * 1.15) ** 2 + ((Va - 0.42) * 1.35) ** 2)
+    bounce = np.exp(-(d_fire / 0.58) ** 2)
+    coal_mask = np.exp(-((Ua - 0.505) / 0.14) ** 2) * np.exp(-((Va - 0.17) / 0.05) ** 2)
 
     sparks = [
-        (rng.uniform(0.42, 0.58), rng.uniform(0, 1), rng.uniform(0.18, 0.38),
-         int(rng.integers(1, 4)), rng.uniform(0.006, 0.018), rng.uniform(2.0, 3.8))
-        for _ in range(28)
+        (rng.uniform(0.40, 0.61), rng.uniform(0, 1), rng.uniform(0.24, 0.48),
+         int(rng.integers(1, 4)), rng.uniform(0.007, 0.020), rng.uniform(2.6, 4.8))
+        for _ in range(32)
     ]
 
     def paint_ellipse(img, cx, cy, rx, ry, col, alpha_mul=1.0):
@@ -1235,81 +1737,76 @@ def style_hearth_sprite():
         t = f / F
         img = bg.copy()
 
-        # Playful swaying motion of the hearth sprite's body
-        sway = np.sin(2.0 * np.pi * 2 * t) * 12.0 + np.sin(2.0 * np.pi * 5 * t) * 4.0
-        bob = np.sin(2.0 * np.pi * 4 * t) * 6.0
+        sway = np.sin(2.0 * np.pi * 2 * t) * 18.0 + np.sin(2.0 * np.pi * 5 * t) * 6.0
+        bob = np.sin(2.0 * np.pi * 4 * t) * 9.0
 
         heat, f_half = eval_flame(f, sway_x=sway * 0.55)
         flame_full = _upsample_rgb(f_half, AW, AH) * hearth_mask
-        flick = float(np.clip(heat.mean() * 18.0, 0.45, 1.25))
+        flick = float(np.clip(heat.mean() * 14.0, 0.45, 1.25))
 
-        # Cozy golden firelight over painted hearth & brass kettle
-        img += (bounce * 0.10 * flick)[..., None] * np.array([1.0, 0.48, 0.14], np.float32)
+        img *= (1.0 + bounce[..., None] * (0.14 * (flick - 0.65)))
+        img += (bounce * 0.09 * flick)[..., None] * np.array([1.0, 0.48, 0.14], np.float32)
+        img += (coal_mask * (0.18 + 0.14 * flick))[..., None] * np.array([1.0, 0.36, 0.05], np.float32)
 
-        # Composite sculpted spirit flame body
         f_lum = np.clip(flame_full.max(axis=2, keepdims=True) * 1.10, 0.0, 1.0)
         img = img * (1.0 - 0.82 * f_lum) + flame_full * (0.98 + 0.06 * (1.0 - f_lum))
 
-        # Warm golden-orange spirit core + magical blue heart underneath
-        cx = 0.502 * AW + sway
-        cy = 0.595 * AH + bob
-        _glow_at(img, XXa, YYa, cx, cy + 56, 44.0, (0.22, 0.56, 1.0), 0.72 + 0.18 * np.sin(2 * np.pi * 3 * t))
-        _glow_at(img, XXa, YYa, cx, cy + 8, 54.0, (1.0, 0.78, 0.20), 0.44)
+        # Big cozy spirit core + magical blue heart inside the firebox!
+        cx = 0.505 * AW + sway
+        cy = 0.555 * AH + bob
+        _glow_at(img, XXa, YYa, cx, cy + 88, 68.0, (0.22, 0.56, 1.0), 0.72 + 0.18 * np.sin(2 * np.pi * 3 * t))
+        _glow_at(img, XXa, YYa, cx, cy + 12, 82.0, (1.0, 0.78, 0.20), 0.42)
 
-        # Cheeky animated storybook spirit face!
-        look_x = 5.2 * np.sin(2.0 * np.pi * t + 0.4) + 1.8 * np.sin(2.0 * np.pi * 3 * t)
-        look_y = 2.8 * np.sin(2.0 * np.pi * 2 * t)
+        # Cheeky animated storybook spirit face (scaled comfortably for full-bleed firebox!)
+        look_x = 8.0 * np.sin(2.0 * np.pi * t + 0.4) + 2.8 * np.sin(2.0 * np.pi * 3 * t)
+        look_y = 4.2 * np.sin(2.0 * np.pi * 2 * t)
         blink_p = (t * 3.0 + 0.15) % 1.0
         is_blink = blink_p < 0.045
-        eye_sep = 25.0
-        eye_y = cy - 8.0
+        eye_sep = 40.0
+        eye_y = cy - 12.0
         for side in (-1, 1):
             ex = cx + side * eye_sep
             if is_blink:
-                # Cute happy squinted arc
-                paint_ellipse(img, ex, eye_y + 1, 16.0, 3.2, (0.22, 0.06, 0.03), 0.90)
+                paint_ellipse(img, ex, eye_y + 2, 26.0, 5.0, (0.22, 0.06, 0.03), 0.90)
             else:
-                # Warm hand-inked eye outline + expressive oversized oval sclera + pupil + sparkle
-                paint_ellipse(img, ex, eye_y, 17.5, 19.5, (0.34, 0.09, 0.03), 0.78)
-                paint_ellipse(img, ex, eye_y, 15.2, 17.2, (1.0, 0.98, 0.90), 0.96)
+                paint_ellipse(img, ex, eye_y, 28.0, 31.0, (0.34, 0.09, 0.03), 0.78)
+                paint_ellipse(img, ex, eye_y, 24.0, 27.5, (1.0, 0.98, 0.90), 0.96)
                 px = ex + look_x
                 py = eye_y + look_y
-                paint_ellipse(img, px, py, 6.4, 7.2, (0.09, 0.04, 0.05), 0.96)
-                paint_ellipse(img, px - 2.4, py - 2.8, 2.4, 2.4, (1.0, 1.0, 1.0), 0.95)
+                paint_ellipse(img, px, py, 10.2, 11.4, (0.09, 0.04, 0.05), 0.96)
+                paint_ellipse(img, px - 3.8, py - 4.4, 3.8, 3.8, (1.0, 1.0, 1.0), 0.95)
 
-        # Expressive curved mischievous crescent grin (opens wider when excited!)
-        my0, my1 = max(0, int(cy + 4)), min(AH, int(cy + 52))
-        mx0, mx1 = max(0, int(cx - 42)), min(AW, int(cx + 43))
+        my0, my1 = max(0, int(cy + 8)), min(AH, int(cy + 84))
+        mx0, mx1 = max(0, int(cx - 66)), min(AW, int(cx + 67))
         if my1 > my0 and mx1 > mx0:
-            md_x = (XXa[my0:my1, mx0:mx1] - cx) / 31.0
-            smile_open = 10.5 + 8.5 * (0.5 + 0.5 * np.sin(2.0 * np.pi * 3 * t))
-            # Curved upper lip (arcs gently downward in middle) & deep curved lower lip
-            y_top = (cy + 16.5) + 4.5 * (1.0 - md_x * md_x)
-            y_bot = (cy + 16.5) + (smile_open + 7.0) * np.clip(1.0 - md_x * md_x, 0.0, 1.0)
+            md_x = (XXa[my0:my1, mx0:mx1] - cx) / 50.0
+            smile_open = 16.5 + 13.0 * (0.5 + 0.5 * np.sin(2.0 * np.pi * 3 * t))
+            y_top = (cy + 26.0) + 7.0 * (1.0 - md_x * md_x)
+            y_bot = (cy + 26.0) + (smile_open + 11.0) * np.clip(1.0 - md_x * md_x, 0.0, 1.0)
             ym = YYa[my0:my1, mx0:mx1]
-            in_x = np.abs(md_x) < 1.0
-            in_mouth = smoothstep(-2.0, 1.5, ym - y_top) * smoothstep(-2.0, 1.5, y_bot - ym) * smoothstep(1.04, 0.88, np.abs(md_x))
-            rim_mouth = smoothstep(-4.2, 0.5, ym - y_top) * smoothstep(-4.2, 0.5, y_bot - ym) * smoothstep(1.12, 0.92, np.abs(md_x))
-            tongue = smoothstep(y_bot - smile_open * 0.55, y_bot - 1.0, ym) * in_mouth * smoothstep(0.65, 0.25, np.abs(md_x))
+            in_mouth = smoothstep(-2.5, 2.0, ym - y_top) * smoothstep(-2.5, 2.0, y_bot - ym) * smoothstep(1.04, 0.88, np.abs(md_x))
+            rim_mouth = smoothstep(-6.0, 1.0, ym - y_top) * smoothstep(-6.0, 1.0, y_bot - ym) * smoothstep(1.12, 0.92, np.abs(md_x))
+            tongue = smoothstep(y_bot - smile_open * 0.55, y_bot - 1.5, ym) * in_mouth * smoothstep(0.65, 0.25, np.abs(md_x))
             patch = img[my0:my1, mx0:mx1]
             patch = patch * (1.0 - 0.78 * rim_mouth[..., None]) + np.array([0.32, 0.06, 0.03], np.float32) * (0.78 * rim_mouth[..., None])
             patch = patch * (1.0 - 0.96 * in_mouth[..., None]) + np.array([0.52, 0.08, 0.07], np.float32) * (0.96 * in_mouth[..., None])
             patch = patch * (1.0 - 0.80 * tongue[..., None]) + np.array([0.96, 0.36, 0.26], np.float32) * (0.80 * tongue[..., None])
             img[my0:my1, mx0:mx1] = patch
 
-        # Rising magical golden/blue sparks
         for i, (sx0, sp0, sph, scyc, swob, srad) in enumerate(sparks):
             p = (sp0 + t * scyc) % 1.0
-            vy = 0.28 + p * sph
+            vy = 0.26 + p * sph
             vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
             life = np.sin(np.pi * p) ** 1.5
             col = (0.45, 0.85, 1.0) if i % 6 == 0 else (1.0, 0.78, 0.22)
             _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, col, 0.90 * life)
 
-        # Soft candle twinkles around the cottage hearth
-        for ci, (cdx, cdy) in enumerate(candles):
-            cp = 0.72 + 0.28 * np.sin(2.0 * np.pi * (4 * t + ci * 0.21))
-            _glow_at(img, XXa, YYa, cdx, cdy, 18.0, (1.0, 0.72, 0.26), 0.26 * cp)
+        # Gentle cozy steam puffs rising from the brass kettle spout on the left (u=0.354, y=0.49)
+        for k in range(5):
+            sp = (t * 2 + k * 0.2) % 1.0
+            smx = (0.356 + 0.012 * sp + 0.006 * np.sin(2.0 * np.pi * (sp * 2 + k))) * AW
+            smy = (0.485 - sp * 0.14) * AH
+            _glow_at(img, XXa, YYa, smx, smy, 12.0 + 10.0 * sp, (0.92, 0.86, 0.78), 0.12 * np.sin(np.pi * sp))
 
         return np.clip(img, 0.0, 1.0)
 
@@ -1452,68 +1949,183 @@ def style_cyberpunk():
     return frame
 
 
-# ---------------------------------------------------------------- fever dream bad-AI video
+# ---------------------------------------------------------------- cyberpunk firebox (v2)
+def style_cyberpunk_hearth():
+    """TV-in-the-fireplace v2 of Neon Rain: zoomed straight inside the dark brushed-steel
+    glass-backed cyberpunk firebox (no armchair/lamp/room), moody dark midnight neon skyline
+    through the back glass, falling rain streaks, distant flying spinners, and big warm
+    architectural flames rising from the glowing hardwood logs."""
+    from PIL import Image
+    F = FPS * LOOP_S
+    rng = np.random.default_rng(2050)
+
+    # Tightly crop inside the window + log firebox (removes armchair, side table, mug, loft walls!)
+    im = Image.open(os.path.join(ASSETS, "cyberpunk_bg.jpg")).convert("RGB")
+    sw, sh = im.size
+    crop = im.crop((int(sw * 0.14), int(sh * 0.08), int(sw * 0.86), int(sh * 0.89)))
+    AW, AH = 1376, 774
+    bg = np.asarray(crop.resize((AW, AH), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+    YYa, XXa = np.mgrid[0:AH, 0:AW].astype(np.float32)
+    Ua, Va = XXa / AW, 1.0 - YYa / AH
+
+    # Frame outer left/right/top edges as deep matte-black steel firebox walls melting into the real fireplace
+    steel_vig = (
+        smoothstep(0.02, 0.16, Ua) * smoothstep(0.98, 0.84, Ua) *
+        smoothstep(0.00, 0.14, 1.0 - Va)
+    )
+    # Darken slightly for richer cinematic blacks on the LCD inside the real fireplace
+    bg = np.clip((bg ** 1.18) * (0.12 + 0.88 * steel_vig[..., None]), 0.0, 1.0)
+
+    fw, fh = AW // 2, AH // 2
+    eval_flame = _make_flame_engine(
+        fw, fh, F,
+        bed_spots=[(0.27, 0.045, 0.64), (0.37, 0.055, 0.90), (0.50, 0.064, 1.00),
+                   (0.63, 0.055, 0.90), (0.73, 0.045, 0.64)],
+        root_fn=lambda u: 0.13 + 0.04 * np.exp(-((u - 0.50) / 0.14) ** 2),
+        height_frac=0.44,
+        seed=955,
+        speeds=(6, 4, 2),
+        warp_amp=13.0,
+    )
+
+    win_x0, win_x1 = int(AW * 0.08), int(AW * 0.92)
+    win_y0, win_y1 = int(AH * 0.04), int(AH * 0.77)
+
+    drops = [
+        (rng.uniform(0.10, 0.90) * AW, rng.uniform(0, 1), int(rng.integers(2, 6)),
+         rng.uniform(18, 46), rng.uniform(0.16, 0.40), rng.choice([0, 1, 2]))
+        for _ in range(80)
+    ]
+    drop_cols = [
+        np.array([0.45, 0.90, 1.0], np.float32),
+        np.array([1.0, 0.45, 0.82], np.float32),
+        np.array([0.92, 0.94, 1.0], np.float32),
+    ]
+    spinners = [
+        (0.24, 1, 0.05, +1, (1.0, 0.25, 0.22)),
+        (0.34, 2, 0.42, -1, (0.35, 0.95, 1.0)),
+        (0.45, 1, 0.71, +1, (1.0, 0.45, 0.25)),
+        (0.54, 2, 0.18, -1, (0.45, 0.88, 1.0)),
+    ]
+    d_fire = np.sqrt(((Ua - 0.50) * 1.15) ** 2 + ((Va - 0.22) * 1.8) ** 2)
+    bounce = np.exp(-(d_fire / 0.52) ** 2)
+    sparks = [
+        (rng.uniform(0.26, 0.74), rng.uniform(0, 1), rng.uniform(0.20, 0.46),
+         int(rng.integers(1, 4)), rng.uniform(0.005, 0.015), rng.uniform(1.8, 3.4))
+        for _ in range(34)
+    ]
+
+    def frame(f):
+        t = f / F
+        img = bg.copy()
+
+        for sy_f, scyc, sph, sdir, scol in spinners:
+            p = (t * scyc + sph) % 1.0
+            u_pos = 0.09 + (p if sdir > 0 else 1.0 - p) * 0.82
+            sx, sy = u_pos * AW, sy_f * AH
+            _glow_at(img, XXa, YYa, sx, sy, 4.0, scol, 0.85)
+            for k in range(1, 7):
+                tx = sx - sdir * k * 6.0
+                if win_x0 < tx < win_x1:
+                    _glow_at(img, XXa, YYa, tx, sy, 2.2, scol, 0.35 * (1.0 - k / 7.0))
+
+        for dx, dp0, dcyc, dlen, damp, dci in drops:
+            p = (dp0 + t * dcyc) % 1.0
+            y_head = int(p * (win_y1 + dlen))
+            y_a, y_b = max(win_y0, y_head - int(dlen)), min(win_y1, y_head)
+            ix = int(dx)
+            if y_b > y_a and win_x0 <= ix < win_x1 - 1:
+                grad = np.linspace(0.0, 1.0, y_b - y_a, dtype=np.float32)[:, None] ** 1.5
+                col = drop_cols[dci][None, :] * (grad * damp)
+                img[y_a:y_b, ix] += col
+                img[y_a:y_b, ix + 1] += col * 0.45
+
+        heat, f_half = eval_flame(f)
+        flame_full = _upsample_rgb(f_half, AW, AH)
+        flick = float(np.clip(heat.mean() * 14.0, 0.45, 1.25))
+        img += (bounce * 0.12 * flick)[..., None] * np.array([1.0, 0.46, 0.12], np.float32)
+
+        f_lum = np.clip(flame_full.max(axis=2, keepdims=True) * 1.08, 0.0, 1.0)
+        img = img * (1.0 - 0.76 * f_lum) + flame_full * (0.98 + 0.08 * (1.0 - f_lum))
+
+        for sx0, sp0, sph, scyc, swob, srad in sparks:
+            p = (sp0 + t * scyc) % 1.0
+            vy = 0.18 + p * sph
+            vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
+            life = np.sin(np.pi * p) ** 1.6
+            _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, (1.0, 0.68, 0.20), 0.88 * life)
+
+        return np.clip(img, 0.0, 1.0)
+
+    frame.size = (AW, AH)
+    frame.scale = "lanczos"
+    return frame
+
+
+# ---------------------------------------------------------------- fever dream bad-AI firebox
 def style_bad_ai():
-    """Hilarious lovingly curated 'early-2023 bad AI video' fireplace: subtly swimming
-    Runway-Gen1-style optical warp on the breadstick/spaghetti logs, melting clocks,
-    and floating pizza-marshmallow fork, eerie blinking 4-eared tuxedo cat portrait,
-    and morphing surreal fever-dream flames."""
+    """Full-bleed straight-on cursed early-2023 bad-AI firebox: subtly swimming
+    optical-flow wobble on the braided challah & marinara spaghetti logs, Dali
+    melting pocket watch, marshmallow-to-pepperoni-pizza fork, and uncanny cubbyhole
+    hand, with surreal morphing fever-dream flames."""
     F = FPS * LOOP_S
     rng = np.random.default_rng(2023)
     bg, AW, AH = _load_bg("bad_ai_bg.jpg")
     YYa, XXa = np.mgrid[0:AH, 0:AW].astype(np.float32)
     Ua, Va = XXa / AW, 1.0 - YYa / AH
 
-    # Warped firebox opening mask (u=0.35..0.64, y=0.31..0.77)
-    box_top = 0.33 - 0.025 * np.sin((Ua - 0.35) / 0.30 * np.pi)
     box_mask = (
-        smoothstep(0.34, 0.365, Ua) * smoothstep(0.655, 0.63, Ua) *
-        smoothstep(box_top - 0.015, box_top + 0.025, 1.0 - Va) *
-        smoothstep(0.79, 0.73, 1.0 - Va)
+        smoothstep(0.28, 0.34, Ua) * smoothstep(0.72, 0.66, Ua) *
+        smoothstep(0.05, 0.12, 1.0 - Va) * smoothstep(0.78, 0.70, 1.0 - Va)
     )[..., None]
 
     fw, fh = AW // 2, AH // 2
     fever_stops = [
         (0.00, (0, 0, 0)),
-        (0.14, (75, 18, 65)),      # uncanny plum-glow
-        (0.32, (220, 48, 22)),     # glossy HDR orange-red
-        (0.54, (255, 148, 18)),    # melted-cheese gold
-        (0.76, (215, 255, 85)),    # eerie chartreuse-yellow flash
+        (0.14, (75, 18, 65)),
+        (0.32, (220, 48, 22)),
+        (0.54, (255, 148, 18)),
+        (0.76, (215, 255, 85)),
         (0.96, (255, 245, 210)),
         (1.08, (255, 255, 255)),
     ]
     eval_flame = _make_flame_engine(
         fw, fh, F,
-        bed_spots=[(0.39, 0.036, 0.65), (0.45, 0.042, 0.90), (0.505, 0.046, 0.98),
-                   (0.56, 0.040, 0.86), (0.61, 0.035, 0.62)],
-        root_fn=lambda u: 0.28 + 0.045 * np.sin((u - 0.36) * 14.0),
-        height_frac=0.36,
+        bed_spots=[(0.38, 0.042, 0.64), (0.445, 0.050, 0.90), (0.505, 0.054, 1.00),
+                   (0.565, 0.048, 0.86), (0.62, 0.040, 0.60)],
+        root_fn=lambda u: 0.31 + 0.055 * np.exp(-((u - 0.50) / 0.09) ** 2) + 0.02 * np.sin((u - 0.36) * 14.0),
+        height_frac=0.41,
         seed=2023,
         speeds=(6, 4, 2),
-        warp_amp=15.0,
+        warp_amp=16.0,
         stops=fever_stops,
     )
 
-    # Precomputed localized warp zones (spaghetti/breadsticks, pizza-marshmallow, melting clocks)
+    # Localized 2023 bad-AI swimming warp zones (challah/spaghetti, pizza-marshmallow, melting watch, cubby hand)
     warp_zone = (
-        np.exp(-(((Ua - 0.50) / 0.16) ** 2 + (((1.0 - Va) - 0.69) / 0.10) ** 2)) +
-        1.15 * np.exp(-(((Ua - 0.70) / 0.09) ** 2 + (((1.0 - Va) - 0.53) / 0.16) ** 2)) +
-        0.90 * np.exp(-(((Ua - 0.50) / 0.18) ** 2 + (((1.0 - Va) - 0.14) / 0.08) ** 2))
+        1.10 * np.exp(-(((Ua - 0.51) / 0.15) ** 2 + (((1.0 - Va) - 0.69) / 0.12) ** 2)) +
+        1.25 * np.exp(-(((Ua - 0.665) / 0.08) ** 2 + (((1.0 - Va) - 0.52) / 0.14) ** 2)) +
+        1.00 * np.exp(-(((Ua - 0.19) / 0.075) ** 2 + (((1.0 - Va) - 0.53) / 0.12) ** 2)) +
+        0.75 * np.exp(-(((Ua - 0.82) / 0.08) ** 2 + (((1.0 - Va) - 0.50) / 0.11) ** 2))
     )
-    # 4-eared tuxedo cat portrait eye centers (u=0.104, 0.132, y=0.194)
-    cat_eyes = [(0.104 * AW, 0.194 * AH), (0.132 * AW, 0.194 * AH)]
 
-    d_fire = np.sqrt(((Ua - 0.50) * 1.4) ** 2 + ((Va - 0.45) * 1.5) ** 2)
-    bounce = np.exp(-(d_fire / 0.50) ** 2)
+    d_fire = np.sqrt(((Ua - 0.50) * 1.25) ** 2 + ((Va - 0.44) * 1.45) ** 2)
+    bounce = np.exp(-(d_fire / 0.55) ** 2)
+    coal_mask = np.exp(-((Ua - 0.50) / 0.16) ** 2) * np.exp(-((Va - 0.14) / 0.05) ** 2)
+
+    sparks = [
+        (rng.uniform(0.38, 0.62), rng.uniform(0, 1), rng.uniform(0.24, 0.50),
+         int(rng.integers(1, 4)), rng.uniform(0.008, 0.022), rng.uniform(2.2, 4.2))
+        for _ in range(28)
+    ]
 
     def frame(f):
         t = f / F
 
-        # Classic 2023 bad-AI swimming optical-flow wobble (periodic!)
-        dx = warp_zone * (5.5 * np.sin(2.0 * np.pi * (2 * t + Ua * 3.0 + Va * 2.0)) +
-                          2.5 * np.sin(2.0 * np.pi * (5 * t - Va * 4.0)))
-        dy = warp_zone * (4.5 * np.cos(2.0 * np.pi * (2 * t + Ua * 2.5 - Va * 3.0)) +
-                          2.0 * np.sin(2.0 * np.pi * (3 * t + Ua * 5.0)))
+        dx = warp_zone * (6.5 * np.sin(2.0 * np.pi * (2 * t + Ua * 3.0 + Va * 2.0)) +
+                          3.0 * np.sin(2.0 * np.pi * (5 * t - Va * 4.0)))
+        dy = warp_zone * (5.2 * np.cos(2.0 * np.pi * (2 * t + Ua * 2.5 - Va * 3.0)) +
+                          2.4 * np.sin(2.0 * np.pi * (3 * t + Ua * 5.0)))
         sx = np.clip(XXa + dx, 0, AW - 2)
         sy = np.clip(YYa + dy, 0, AH - 2)
         ix, iy = sx.astype(np.int32), sy.astype(np.int32)
@@ -1523,29 +2135,29 @@ def style_bad_ai():
                bg[iy + 1, ix] * (1 - fx) * fy +
                bg[iy + 1, ix + 1] * fx * fy)
 
-        # Subtle unhinged diffusion brightness/hue flicker
-        diff_flick = 1.0 + 0.03 * np.sin(2.0 * np.pi * 13 * t) + 0.02 * np.cos(2.0 * np.pi * 23 * t)
+        diff_flick = 1.0 + 0.028 * np.sin(2.0 * np.pi * 13 * t) + 0.018 * np.cos(2.0 * np.pi * 23 * t)
         img *= diff_flick
 
-        # Morphing surreal flames
         heat, f_half = eval_flame(f)
         flame_full = _upsample_rgb(f_half, AW, AH) * box_mask
-        flick = float(np.clip(heat.mean() * 18.0, 0.45, 1.25))
-        img += (bounce * 0.09 * flick)[..., None] * np.array([1.0, 0.52, 0.16], np.float32)
+        flick = float(np.clip(heat.mean() * 15.0, 0.45, 1.25))
+        img *= (1.0 + bounce[..., None] * (0.14 * (flick - 0.65)))
+        img += (bounce * 0.08 * flick)[..., None] * np.array([1.0, 0.50, 0.14], np.float32)
+        img += (coal_mask * (0.18 + 0.14 * flick))[..., None] * np.array([1.0, 0.34, 0.05], np.float32)
 
         f_lum = np.clip(flame_full.max(axis=2, keepdims=True) * 1.08, 0.0, 1.0)
         img = img * (1.0 - 0.78 * f_lum) + flame_full * (0.98 + 0.08 * (1.0 - f_lum))
 
-        # 4-eared Victorian tuxedo cat eyes subtly glow eerie neon gold periodically!
-        cat_glint = max(0.0, np.sin(2.0 * np.pi * 2 * t - 0.6)) ** 4
-        if cat_glint > 0.02:
-            for ex, ey in cat_eyes:
-                _glow_at(img, XXa, YYa, ex, ey, 8.0, (1.0, 0.92, 0.25), 0.75 * cat_glint)
+        for sx0, sp0, sph, scyc, swob, srad in sparks:
+            p = (sp0 + t * scyc) % 1.0
+            vy = 0.30 + p * sph
+            vx = sx0 + swob * np.sin(2.0 * np.pi * (t * scyc * 2 + sp0))
+            life = np.sin(np.pi * p) ** 1.6
+            _glow_at(img, XXa, YYa, vx * AW, (1.0 - vy) * AH, srad, (1.0, 0.85, 0.25), 0.88 * life)
 
-        # Occasional subtle 2px AI chromatic fringe pulse
         if np.sin(2.0 * np.pi * 3 * t) > 0.78:
-            img[..., 0] = np.roll(img[..., 0], 2, axis=1)
-            img[..., 2] = np.roll(img[..., 2], -2, axis=1)
+            img[..., 0] = np.roll(img[..., 0], 3, axis=1)
+            img[..., 2] = np.roll(img[..., 2], -3, axis=1)
 
         return np.clip(img, 0.0, 1.0)
 
@@ -1798,13 +2410,16 @@ def style_arcade():
 
 STYLES = {
     "armageddon": ("Armageddon", style_armageddon),
+    "armageddon-cavern": ("Armageddon Cavern", style_armageddon_cavern),
     "miso-salem": ("Miso & Salem", style_miso_salem),
     "realistic": ("Realistic", style_realistic),
     "hearth-sprite": ("Hearth Sprite", style_hearth_sprite),
     "vaporwave": ("Vaporwave", style_vaporwave),
+    "vaporwave-hearth": ("Vaporwave Firebox", style_vaporwave_hearth),
     "arcade": ("8-Bit Hearth", style_arcade),
     "rpg": ("16-Bit Tavern", style_rpg),
     "cyberpunk": ("Neon Rain", style_cyberpunk),
+    "cyberpunk-hearth": ("Neon Rain Firebox", style_cyberpunk_hearth),
     "bad-ai": ("Fever Dream AI", style_bad_ai),
     "classic": ("Classic", style_classic),
     "embers": ("Embers", style_embers),
