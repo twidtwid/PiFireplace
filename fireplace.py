@@ -49,25 +49,38 @@ CRACKLE = os.path.join(VIDEOS, "crackle.m4a")
 MAX_SOURCE_S = 120
 
 BUILTIN_IDS = {
-    "realistic", "miso-salem", "armageddon-cavern", "armageddon",
-    "hearth-sprite", "arcade", "rpg",
+    # Classic & cozy hearths
+    "realistic", "iron-screen", "miso-salem", "classic", "embers",
+    # Water, nature & aquariums
+    "fire-waterfall", "stone-waterfall", "bamboo-fountain", "aquarium", "coral-tank",
+    # Holiday & seasonal
+    "holiday-candles", "gingerbread-village", "santa-boots",
+    # Whimsical, retro & sci-fi
+    "hearth-sprite", "arcade", "rpg", "pixel", "cartoon",
     "vaporwave-hearth", "vaporwave", "cyberpunk-hearth", "cyberpunk",
-    "bad-ai", "classic", "embers", "cartoon", "pixel",
+    "armageddon-cavern", "armageddon", "bad-ai",
 }
 STYLE_ORDER = [
-    "realistic", "miso-salem", "armageddon-cavern", "armageddon",
-    "hearth-sprite", "arcade", "rpg",
+    # Classic & cozy hearths (Realistic first & default)
+    "realistic", "iron-screen", "miso-salem", "classic", "embers",
+    # Water, nature & aquariums
+    "fire-waterfall", "stone-waterfall", "bamboo-fountain", "aquarium", "coral-tank",
+    # Holiday & seasonal
+    "holiday-candles", "gingerbread-village", "santa-boots",
+    # Whimsical, retro & sci-fi
+    "hearth-sprite", "arcade", "rpg", "pixel", "cartoon",
     "vaporwave-hearth", "vaporwave", "cyberpunk-hearth", "cyberpunk",
-    "bad-ai", "classic", "embers", "cartoon", "pixel",
+    "armageddon-cavern", "armageddon", "bad-ai",
 ]
 AUDIO_ALIASES = {
     "armageddon-cavern": "armageddon.m4a",
     "vaporwave-hearth": "vaporwave.m4a",
     "cyberpunk-hearth": "cyberpunk.m4a",
+    "coral-tank": "aquarium.m4a",
 }
 
 DEFAULT_STATE = {
-    "style": "armageddon",
+    "style": "realistic",
     "power": True,
     "sound": True,
     "volume": 45,
