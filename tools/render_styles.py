@@ -434,7 +434,6 @@ def style_armageddon():
     # Logs sit at u=0.35..0.63 (center 0.49), top edge y_frac~0.68..0.76 (V~0.24..0.32)
     fw, fh = AW // 2, AH // 2    # compute noise at half-res (688x384) -> fast & silky smooth
     YYf, XXf = np.mgrid[0:fh, 0:fw].astype(np.float32)
-    Uf = XXf / fw
     Vf = 1.0 - YYf / fh
     # Hearth fuel bed matched to crossed log stack (natural dome profile, centered at u=0.495)
     u_lin = np.linspace(0, 1, fw, dtype=np.float32)
@@ -728,12 +727,6 @@ def style_armageddon_cavern():
     pdist = np.sqrt(pdx * pdx + pdy * pdy)
     pmask = smoothstep(pr * 1.02, pr * 0.72, pdist)[..., None]
     pring = np.exp(-((pdist - pr * 0.68) / (pr * 0.22)) ** 2)[..., None]
-
-    # Cavern sky opening mask so UFOs & comets glide cleanly inside the cosmic opening
-    sky_mask = (
-        smoothstep(0.18, 0.26, Ua) * smoothstep(0.86, 0.78, Ua) *
-        smoothstep(0.04, 0.10, 1.0 - Va) * smoothstep(0.56, 0.44, 1.0 - Va)
-    )
 
     fw, fh = AW // 2, AH // 2
     hearth_stops = [
@@ -1393,7 +1386,6 @@ def style_rpg():
     F = FPS * LOOP_S
     rng = np.random.default_rng(1995)
     YYp, XXp = np.mgrid[0:PH, 0:PW].astype(np.float32)
-    Up, Vp = XXp / PW, 1.0 - YYp / PH
 
     # --- 1. Full-bleed angled medieval stone firebox (SNES 16-bit dithered stone blocks) ---
     stone_id = np.zeros((PH, PW), np.int32)
@@ -1403,8 +1395,6 @@ def style_rpg():
     # Angled side walls taper inward from x=0..46 (left) and x=194..240 (right)
     wall_l = 44 - ((112 - np.minimum(YYp, 112)) * 0.10)
     wall_r = 196 + ((112 - np.minimum(YYp, 112)) * 0.10)
-    is_side_l = (XXp < wall_l) & (~is_floor)
-    is_side_r = (XXp >= wall_r) & (~is_floor)
 
     # Back cobblestone wall: 9px tall x 18px wide staggered stone blocks with beveled top highlights
     for y in range(112):
@@ -2177,7 +2167,6 @@ def style_arcade():
     F = FPS * LOOP_S
     rng = np.random.default_rng(1981)
     YYp, XXp = np.mgrid[0:PH, 0:PW].astype(np.float32)
-    Up, Vp = XXp / PW, 1.0 - YYp / PH
 
     # --- 1. Perspective dark soot-stained pixel firebrick firebox (no living room, pure firebox!) ---
     brick_id = np.zeros((PH, PW), np.int32)
@@ -2185,7 +2174,6 @@ def style_arcade():
     is_floor = YYp >= 46
     is_side_l = (XXp < 18) & (~is_floor)
     is_side_r = (XXp >= 78) & (~is_floor)
-    is_back = (~is_side_l) & (~is_side_r) & (~is_floor)
 
     # Back wall bricks: 4px tall x 8px wide staggered courses
     for y in range(46):

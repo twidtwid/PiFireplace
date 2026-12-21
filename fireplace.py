@@ -28,6 +28,7 @@ import traceback
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 try:
     import gi
@@ -148,12 +149,11 @@ def find_drm_output():
     """Return (card_name, connector_name, connector_id) for the connected HDMI port."""
     for status_path in sorted(glob.glob("/sys/class/drm/card*-HDMI-A-*/status")):
         try:
-            if open(status_path).read().strip() == "connected":
-                d = os.path.dirname(status_path)
-                base = os.path.basename(d)  # e.g. card1-HDMI-A-2
-                card, conn = base.split("-", 1)
-                cid_path = os.path.join(d, "connector_id")
-                cid = int(open(cid_path).read().strip()) if os.path.exists(cid_path) else None
+            status = Path(status_path)
+            if status.read_text().strip() == "connected":
+                card, conn = status.parent.name.split("-", 1)  # e.g. card1-HDMI-A-2
+                cid_path = status.with_name("connector_id")
+                cid = int(cid_path.read_text()) if cid_path.exists() else None
                 return card, conn, cid
         except (OSError, ValueError):
             pass
@@ -201,13 +201,14 @@ def _proc_cpu_seconds():
 def clear_fb_black():
     """Ensure framebuffer console stays clean black when video plane is released."""
     try:
-        fb_size_path = "/sys/class/graphics/fb0/virtual_size"
-        if os.path.exists("/dev/fb0") and os.path.exists(fb_size_path):
-            w, h = [int(x) for x in open(fb_size_path).read().strip().split(",")]
-            bpp = int(open("/sys/class/graphics/fb0/bits_per_pixel").read().strip())
+        info = Path("/sys/class/graphics/fb0")
+        device = Path("/dev/fb0")
+        if device.exists() and (info / "virtual_size").exists():
+            w, h = [int(x) for x in (info / "virtual_size").read_text().split(",")]
+            bpp = int((info / "bits_per_pixel").read_text())
             nbytes = w * h * (bpp // 8)
             if 0 < nbytes <= 64 * 1024 * 1024:
-                with open("/dev/fb0", "wb") as fb:
+                with device.open("wb") as fb:
                     zero = b"\x00" * (1024 * 1024)
                     left = nbytes
                     while left > 0:
@@ -427,8 +428,10 @@ class GstPlayer:
                 pipe.get_state(2 * Gst.SECOND)
             except Exception as e:
                 log("gst stop error:", e)
-        if self._bus_thread and self._bus_thread.is_alive():
-            self._bus_thread.join(timeout=1.5)
+        # The bus watcher also stops the pipeline when GStreamer reports an error.
+        watcher = self._bus_thread
+        if watcher is not None and watcher is not threading.current_thread() and watcher.is_alive():
+            watcher.join(timeout=1.5)
         self._bus_thread = None
         self._ftimes.clear()
         clear_fb_black()
@@ -897,11 +900,11 @@ _page_cache = {"mtime": 0, "html": "<p>index.html missing</p>"}
 
 
 def load_page():
-    p = os.path.join(HERE, "index.html")
+    p = Path(HERE) / "index.html"
     try:
-        mt = os.path.getmtime(p)
+        mt = p.stat().st_mtime
         if mt != _page_cache["mtime"]:
-            _page_cache["html"] = open(p, encoding="utf-8").read()
+            _page_cache["html"] = p.read_text(encoding="utf-8")
             _page_cache["mtime"] = mt
     except OSError:
         pass

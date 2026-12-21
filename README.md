@@ -4,13 +4,15 @@
 
 # PiFireplace
 
-A turn-key Raspberry Pi 4B full-screen **1080p looping TV-in-the-fireplace player** designed for a display placed inside a real fireplace opening, with a fast, cozy mobile web remote over your LAN or Tailscale.
+Turn a Raspberry Pi 4B and an HDMI display into a full-screen fireplace. Choose from 25 looping scenes, from oak logs to a coral reef. Use your phone to switch scenes, adjust sound, or schedule the fire.
 
-- **Hardware Zero-Copy 1080p Playback:** Decodes H.264 on the Pi 4B's V4L2 hardware codec (`bcm2835-codec`) and scans out DMA-BUF frames straight to the VC4 KMS display plane via GStreamer (`v4l2h264dec` → `kmssink`) — no desktop environment, no X11/Wayland, no GPU shader upload overhead.
-- **Measured Pi 4B Performance:** **30.0 fps locked · 0 dropped frames · 33.6 ms p99 frame pacing · ~3.5% total CPU · ~53°C** (down from ~85% CPU with `mpv`).
-- **True Gapless Looping:** Pre-demuxes the active video and audio tracks into RAM and streams continuous monotonically increasing timestamps — zero stutter at the loop seam, zero black flash, and zero SD-card wear during 24/7 operation.
-- **Warm Per-Style Soundscapes (HDMI + 3.5mm Simultaneous):** 60-second seamless hearth loops mastered for small TV/monitor speakers and headphones alike, with subtle style-matched Easter eggs (sleeping cat purrs on Miso & Salem, distant UFO bloops on Armageddon, chiptune crackle & bloops on 8-Bit Hearth, midnight window rain on Neon Rain, subtle warped-tape wobble on Fever Dream AI, and more) — streamed simultaneously to both the active HDMI port and the Pi's 3.5mm jack.
-- **Friendly Zero-Dependency Web UI:** Dual-stack IPv4/IPv6 server (works smoothly over LAN and Tailscale, including mobile `tailscale serve` HTTPS). Switch fires with one tap, toggle power, adjust sound/volume live without restarting video, set a daily on/off schedule, optionally wake/sleep your TV over HDMI-CEC, and monitor live Pi smoothness & temperature.
+[Quick start](#quick-start) · [Gallery](#the-25-built-in-hearths) · [Development](#development) · [Changelog](CHANGELOG.md)
+
+- **Playback** — GStreamer decodes H.264 in hardware and sends frames directly to the display via DMA-BUF. The player loops packets from RAM without restarting the decoder.
+- **Sound** — Listen through HDMI and the headphone jack together. Scenes can use custom audio, including purring cats and rain, or share the crackling fire.
+- **Control** — The built-in web remote works over the local network or Tailscale. You can change volume during playback, check frame timing, and control compatible TVs over HDMI-CEC.
+
+A Pi 4B recorded 30 fps at 1080p, zero dropped frames, 33.6 ms p99 frame spacing, and about 3.5% total CPU usage.
 
 ## The 25 Built-in Hearths
 
@@ -57,40 +59,84 @@ A turn-key Raspberry Pi 4B full-screen **1080p looping TV-in-the-fireplace playe
 
 ## Quick Start
 
-### Hardware
-- **Raspberry Pi 4B** (2 GB / 4 GB / 8 GB) running **Raspberry Pi OS Lite (64-bit, Bookworm or Trixie)**
-- TV or display connected via micro-HDMI (either HDMI port is auto-detected; audio streams simultaneously over the active HDMI port and the Pi's 3.5mm headphone jack)
+Use a Raspberry Pi 4B running Raspberry Pi OS Lite (64-bit Bookworm or Trixie). Connect the display to either micro-HDMI port. The installer needs internet access to fetch packages.
 
-### Option A: Install on a Running Pi
+### Get the player and videos
+
+Run these commands on the Pi for option A or on your computer for option B.
 
 ```bash
-git clone https://github.com/twidtwid/PiFireplace.git
-scp -r PiFireplace <user>@fireplace.local:~
-ssh <user>@fireplace.local 'cd ~/PiFireplace && sudo ./install.sh'
+git clone --depth 1 https://github.com/twidtwid/PiFireplace.git
+cd PiFireplace
 ```
 
-Re-running `sudo ./install.sh` updates the code and built-in hearths while preserving `/var/lib/fireplace/state.json`.
+**Allow about 500 MiB for the media download.** The `--depth 1` option skips older commits. Git still downloads the current `videos/` directory, which both installation methods use. If you only want to run tests, see [Development](#development).
 
-### Option B: Provision a Fresh SD Card (Auto-Installs on First Boot)
+### Option A — Install on a running Pi
 
-1. Flash **Raspberry Pi OS Lite (64-bit)** using Raspberry Pi Imager (configure hostname `fireplace`, Wi-Fi, timezone, user, and SSH).
-2. Re-insert the SD card and run:
+From the checkout on the Pi, run the installer as your regular user with `sudo`.
+
+```bash
+sudo bash install.sh
+```
+
+To update an existing installation, run `git pull --ff-only` and repeat the install command. The installer keeps your settings in `/var/lib/fireplace/state.json`.
+
+### Option B — Prepare a fresh SD card
+
+1. Flash Raspberry Pi OS Lite (64-bit) with Raspberry Pi Imager. Set the hostname to `fireplace` and configure Wi-Fi, timezone, user, and SSH.
+2. Reinsert the card. From the checkout on your computer, run the following command. Replace the example macOS path with your boot partition's mount point.
+
    ```bash
    python3 prepare_card.py /Volumes/bootfs
    ```
-3. Boot the Pi connected to your TV — first boot installs packages, enables quiet boot (no login prompt or cursor), starts the player, and optionally connects to Tailscale.
 
-Once running, open **`http://fireplace/`** (on Tailscale) or **`http://fireplace.local/`** (on home Wi-Fi). For automatic HTTPS on iOS/mobile Tailscale clients, run `sudo tailscale serve --bg http://127.0.0.1:80` on the Pi.
+3. Eject the card, insert it in the Pi, and power on. Allow time for package installation and a reboot.
+
+### Open the remote
+
+Visit [fireplace.local](http://fireplace.local/) on your home network. Substitute your Pi's hostname if you chose another name. Keep the remote on a trusted network. See [SECURITY.md](SECURITY.md) for details.
+
+If you joined the Pi to Tailscale, visit [fireplace](http://fireplace/). To enable HTTPS through Tailscale, run `sudo tailscale serve --bg http://127.0.0.1:80` on the Pi.
+
+## Development
+
+For a small checkout that skips the media and artwork, start in a new directory and run the following commands.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/twidtwid/PiFireplace.git
+cd PiFireplace
+git sparse-checkout set --no-cone '/*' '!/videos/' '!/tools/assets/'
+```
+
+Run the same checks as CI on Python 3.11 or 3.13 from the repository root.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m py_compile fireplace.py tools/render_styles.py prepare_card.py
+ruff check .
+python -m pytest -q -W error
+```
+
+The tests use temporary files, simulated displays, and mock GStreamer pipelines. They run on Linux and macOS without a Pi, FFmpeg, or a real SD card. Check playback and frame timing on a Pi when changing the video pipeline.
+
+Run `git sparse-checkout disable` to fetch the media and artwork before installing or rendering.
+
+### Media for future releases
+
+The current checkout includes the videos. For future releases, maintainers can attach a versioned `videos-<version>.tar.gz` archive and its SHA-256 checksum to the matching [GitHub release](https://github.com/twidtwid/PiFireplace/releases). Keep the top-level `videos/` directory, MP4 loops, JPEG thumbnails, text labels, and M4A soundtracks together. Document how to verify and extract the archive in the repository root before changing either installation path.
 
 ## Rendering & Customizing Styles
 
-All built-in hearths are generated reproducibly on a desktop/laptop (not on the Pi) with Python (`numpy` + `Pillow`) and `ffmpeg`:
+The renderer supports 16 of the 25 bundled scenes. Use a computer with `uv` and `ffmpeg` installed. Rendering overwrites the corresponding files in `videos/`.
 
 ```bash
 # Render a single style
 uv run --with numpy --with pillow python3 tools/render_styles.py armageddon
 
-# Render all built-in styles
+# Render every style registered in tools/render_styles.py
 uv run --with numpy --with pillow python3 tools/render_styles.py
 ```
 
@@ -101,6 +147,7 @@ Want to contribute your own fireplace style? Check out **[CONTRIBUTING.md](CONTR
 | Path | Description |
 |---|---|
 | `fireplace.py` | GStreamer V4L2→KMS zero-copy player, RAM loop feeder, scheduler, HDMI-CEC, HTTP server |
+| `tests/` | Hardware-independent tests for playback, controls, and card setup |
 | `index.html` | Mobile-first control page (zero external dependencies) |
 | `install.sh` | Installs GStreamer/ffmpeg, systemd service, quiet boot, and Tailscale |
 | `firstboot.sh`, `prepare_card.py` | Optional headless first-boot SD card provisioning |
