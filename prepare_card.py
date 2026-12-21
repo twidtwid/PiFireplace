@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = ["fireplace.py", "index.html", "og-card.jpg", "apple-touch-icon.png", "install.sh", "firstboot.sh", "README.md"]
@@ -32,10 +33,10 @@ def main(boot):
     print("copied player to", dest)
 
     hook_now = "bash /boot/firmware/fireplace-player/firstboot.sh now"
-    user_data = os.path.join(boot, "user-data")
-    firstrun = os.path.join(boot, "firstrun.sh")
-    if os.path.exists(user_data):
-        s = open(user_data).read()
+    user_data = Path(boot) / "user-data"
+    firstrun = Path(boot) / "firstrun.sh"
+    if user_data.exists():
+        s = user_data.read_text()
         if "fireplace-player" not in s:
             m = re.search(r"^runcmd:[ \t]*\n([ \t]*)(-?)", s, re.M)
             if m:
@@ -44,10 +45,10 @@ def main(boot):
                 s = s[:at] + f'{indent}- [bash, -c, "{hook_now}"]\n' + s[at:]
             else:
                 s = s.rstrip("\n") + f'\n\nruncmd:\n  - [bash, -c, "{hook_now}"]\n'
-            open(user_data, "w").write(s)
+            user_data.write_text(s)
         print("hooked into cloud-init user-data")
-    elif os.path.exists(firstrun):
-        s = open(firstrun).read()
+    elif firstrun.exists():
+        s = firstrun.read_text()
         if "fireplace-player" not in s:
             # firstrun.sh runs early (before Wi-Fi), so only register the service here;
             # it runs after the reboot that firstrun.sh triggers.
@@ -56,7 +57,7 @@ def main(boot):
             m = re.search(r"^rm -f /boot.*firstrun\.sh", s, re.M)
             at = m.start() if m else len(s)
             s = s[:at] + line + s[at:]
-            open(firstrun, "w").write(s)
+            firstrun.write_text(s)
         print("hooked into firstrun.sh")
     else:
         sys.exit("No Imager customisation found (user-data or firstrun.sh). Re-flash with "
